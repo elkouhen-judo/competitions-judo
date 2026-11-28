@@ -450,14 +450,25 @@ for (const [name, viewport] of VIEWPORTS) {
 
 for (const [name, viewport] of VIEWPORTS) {
   test(`AGD-023 : la recherche libre trouve un département, une ville ou un tournoi sur ${name}`, async (t) => {
+    // Un événement de Charente (16440) ne doit pas sortir pour « 44 ».
+    const charente = {
+      ...EVENTS[1],
+      eventKey: "fed:16440",
+      titre: "TOURNOI DE ROULLET",
+      lieu: "Salle des sports",
+      ville: "ROULLET ST ESTEPHE",
+      codePostal: "16440",
+      ligue: "Nouvelle-Aquitaine",
+      proprietaire: "Comité CHARENTE JUDO"
+    };
     const { page } = await openAgenda(
       t,
-      scenario([{ events: EVENTS, lastSyncAt: LAST_SYNC }]),
+      scenario([{ events: [...EVENTS, charente], lastSyncAt: LAST_SYNC }]),
       viewport
     );
     const cards = page.locator("#ffjudoAgendaView .agenda-card");
     const search = page.getByRole("searchbox", { name: "Rechercher un événement" });
-    await expect(cards).toHaveCount(3);
+    await expect(cards).toHaveCount(4);
     // Un code postal trouve son département.
     await search.fill("44");
     await expect(cards).toHaveCount(1);
@@ -486,7 +497,11 @@ for (const [name, viewport] of VIEWPORTS) {
     );
     await page.getByRole("button", { name: "Effacer les filtres" }).first().click();
     await expect(search).toHaveValue("");
-    await expect(cards).toHaveCount(3);
+    await expect(cards).toHaveCount(4);
+    // Le début d'un code postal, jamais son milieu.
+    await search.fill("16");
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText("Roullet");
   });
 }
 

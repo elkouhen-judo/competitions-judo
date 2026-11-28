@@ -206,13 +206,22 @@
   }
 
   // AGD-023 : titre, ville, lieu, organisateur, ligue et code postal ; chaque mot doit s'y trouver.
+  // Un nombre se lit comme le début d'un code postal (« 44 » = Loire-Atlantique, jamais 16440) ou
+  // comme un nombre entier du texte.
   function matchesSearch(event: FfjudoAgendaEvent, search: string): boolean {
     const words = foldSearchText(search).split(/[\s,;]+/).filter(Boolean);
     if (!words.length) return true;
-    const haystack = foldSearchText(
-      [event.titre, event.ville, event.lieu, event.proprietaire, event.ligue, event.codePostal].join(" ")
-    ).replace(/[-']/g, " ");
-    return words.every((word) => haystack.includes(word.replace(/[-']/g, " ")));
+    const text = foldSearchText([event.titre, event.ville, event.lieu, event.proprietaire, event.ligue].join(" ")).replace(
+      /[-']/g,
+      " "
+    );
+    const numbers = new Set(text.match(/\d+/g) || []);
+    const postalCode = String(event.codePostal || "");
+    return words.every((word) =>
+      /^\d+$/.test(word)
+        ? postalCode.startsWith(word) || numbers.has(word)
+        : text.includes(word.replace(/[-']/g, " "))
+    );
   }
 
   function createKirokuFfjudoAgendaScreen(app: KirokuApp) {
