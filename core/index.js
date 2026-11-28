@@ -385,6 +385,8 @@ async function loadInitialData(email, options = {}) {
     clubCompetitions: clubCompetitionRows.map(toClubCompetitionSummary),
     clubs: clubRows.map((club) => ({ clubId: club.id_club, name: club.nom })),
     adminClubIds: identity.adminClubIds || [],
+    // ROL-007 : un parent qui coache distingue ses enfants des judokas de ses clubs.
+    childJudokaIds: parent ? identity.childJudokaIds || [] : [],
     judokas: admin || coach || parent ? judokas.map(toCanonicalJudoka) : [],
     loadedFrom,
     oldestCompetitionDate

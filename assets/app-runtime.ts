@@ -27,6 +27,7 @@ function createInitialState(): KirokuAppState {
     currentUser: null,
     isAdmin: false,
     adminClubIds: [],
+    childJudokaIds: [],
     isCoach: false,
     isParent: false,
     homeMode: "judoka",
@@ -1186,6 +1187,7 @@ function createInitialState(): KirokuAppState {
       state.currentUser = data.user;
       state.isAdmin = Boolean(data.isAdmin);
       state.adminClubIds = Array.isArray(data.adminClubIds) ? data.adminClubIds.map(String) : [];
+      state.childJudokaIds = Array.isArray(data.childJudokaIds) ? data.childJudokaIds.map(String) : [];
       state.isCoach = Boolean(data.isCoach);
       state.isParent = Boolean(data.isParent);
       state.isUsingCachedData = Boolean(cacheInfo.isCached);
@@ -1324,6 +1326,7 @@ function createInitialState(): KirokuAppState {
           user: state.currentUser,
           isAdmin: state.isAdmin,
           adminClubIds: state.adminClubIds,
+          childJudokaIds: state.childJudokaIds,
           isCoach: state.isCoach,
           isParent: state.isParent,
           competitions,

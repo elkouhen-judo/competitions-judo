@@ -284,16 +284,28 @@
       if (!state.currentUser) return [];
       if (getCurrentMode() === "judoka") return [state.currentUser];
       // Un profil PARENT n'a pas de pratique sportive : seuls ses enfants sont sélectionnables.
-      if (state.currentUser.profileType === "PARENT" && !state.isCoach) {
-        const selfId = String(state.currentUser.judokaId || "");
-        const children = state.judokas.filter((j) => String(j.judokaId) !== selfId);
+      // ROL-007 : un parent qui coache retrouve ses enfants seuls dans « Ma famille ».
+      const mode = getCurrentMode();
+      const isFamilyMode = mode === "family" || mode === "parentHome";
+      if (state.currentUser.profileType === "PARENT" && (!state.isCoach || isFamilyMode)) {
+        const children = getParentChildren();
         if (children.length > 0) return children;
       }
       // Coach de plusieurs clubs : le filtre club de l'accueil restreint la liste des judokas.
+      // Un profil PARENT n'est pas un judoka : il n'apparaît pas dans les listes du coach.
+      const judokas = state.judokas.filter((j) => j.profileType !== "PARENT");
       if (state.isCoach && state.selectedClubId) {
-        return state.judokas.filter((j) => ui.getJudokaClubIds(j).includes(state.selectedClubId));
+        return judokas.filter((j) => ui.getJudokaClubIds(j).includes(state.selectedClubId));
       }
-      return state.judokas.length > 0 ? state.judokas : [state.currentUser];
+      return judokas.length > 0 ? judokas : [state.currentUser];
+    }
+
+    function getParentChildren(): Judoka[] {
+      const selfId = String(state.currentUser?.judokaId || "");
+      const childIds = new Set(state.childJudokaIds.map(String));
+      return state.judokas.filter((j) =>
+        childIds.size ? childIds.has(String(j.judokaId)) : String(j.judokaId) !== selfId
+      );
     }
 
     function getHomeActiveJudokaId() {

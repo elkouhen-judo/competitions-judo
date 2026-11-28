@@ -476,6 +476,8 @@ export interface KirokuAppState {
   isAdmin: boolean;
   /** CLUBADM-001 : clubs administrés ; non vide, la gestion des accès est ouverte. */
   adminClubIds: string[];
+  /** ROL-007 : enfants rattachés d'un parent, distincts des judokas des clubs qu'il coache. */
+  childJudokaIds: string[];
   isCoach: boolean;
   isParent: boolean;
   homeMode: "judoka" | "parentHome" | "coachHome" | "coach" | "coachJudoka" | "family";

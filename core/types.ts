@@ -472,6 +472,8 @@ export interface InitialData {
   clubs?: Club[];
   /** CLUBADM-001 : clubs administrés par l'utilisateur. */
   adminClubIds?: string[];
+  /** ROL-007 : enfants rattachés d'un parent (vide sinon), distincts des judokas de ses clubs. */
+  childJudokaIds?: string[];
   judokas: Judoka[];
   /** PAGE-2 : début de la période chargée (saison en cours) ; "" si tout l'historique est chargé. */
   loadedFrom?: string;
