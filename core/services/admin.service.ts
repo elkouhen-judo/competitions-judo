@@ -38,6 +38,8 @@ type AdminMethods = Pick<
   | "grantAdminRole"
   | "grantCoachRole"
   | "revokeCoachRole"
+  | "addClubCoach"
+  | "removeClubCoach"
   | "importUsersCsv"
   | "revokeAdminRole"
   | "saveJudokaInfo"
@@ -1047,6 +1049,33 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
     return { success: true, message: `Coach de ${club.nom}.` };
   }
 
+  // CLUBADM-010 : depuis la carte du club, on nomme coach un compte par son e-mail.
+  async function addClubCoach(email: string, idClub: string, targetEmail: string) {
+    const target = await judokasRepository.getByEmail(normalizeEmail(targetEmail));
+    if (!target || !cleanText(target.email)) throw new Error("Aucun compte trouvé avec cet e-mail.");
+    return grantCoachRole(email, String(target.id_judoka), String(idClub || ""));
+  }
+
+  // CLUBADM-010 : retirer un coach d'un club ne touche pas à ses autres clubs ; le rôle part
+  // avec le dernier club coaché (base).
+  async function removeClubCoach(email: string, idClub: string, idCoach: string) {
+    const scope = await requireAccessManager(email);
+    const clubId = String(idClub || "").trim();
+    if (!scope.isGlobalAdmin && !scope.clubIds.includes(clubId)) throw new Error("Club hors de vos clubs.");
+    const target = await userContextService.getJudokaById(String(idCoach || ""));
+    if (!target) throw new Error("Coach introuvable.");
+    // CLUBADM-009 : un admin de club ne touche pas aux droits d'un admin global.
+    if (!scope.isGlobalAdmin && createJudoka(toCanonicalJudoka(target)).isAdmin()) {
+      throw new Error("Ce compte est admin global : seul un admin global peut modifier ses droits.");
+    }
+    if (!clubsRepository) throw new Error("Gestion des clubs indisponible.");
+    const coachClubIds = (await clubsRepository.listClubIdsByCoach(target.id_judoka)).map(String);
+    if (!coachClubIds.includes(clubId)) throw new Error("Ce compte ne coache pas ce club.");
+    const remaining = coachClubIds.filter((id) => id !== clubId);
+    await clubsRepository.replaceCoachClubs(target.id_judoka, remaining);
+    return { success: true, message: remaining.length ? "Coach retiré de ce club." : "Coach retiré de ce club ; il ne coache plus aucun club." };
+  }
+
   async function assertInClubPeople(scope: AccessScope, target: JudokaRow): Promise<void> {
     if (getJudokaClubIds(target).some((id) => scope.clubIds.includes(String(id)))) return;
     const people = await loadClubPeople(scope.clubIds);
@@ -1219,6 +1248,8 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
       grantAdminRole,
       grantCoachRole,
       revokeCoachRole,
+      addClubCoach,
+      removeClubCoach,
       importUsersCsv,
       revokeAdminRole,
       saveJudokaInfo

@@ -556,11 +556,14 @@ export interface RpcMethods {
   getUsersPage: (email: string, request?: UsersPageRequest) => Promise<UsersPage>;
   /** Promeut un judoka au rôle administrateur. */
   grantAdminRole: (email: string, targetEmail: string) => Promise<OperationResult>;
-  /** ADMIN-1 : nomme coach un judoka avec e-mail (jamais un PARENT). */
   /** COACH-ROLE : affecte un compte avec e-mail comme coach d'un club ; la base en déduit le rôle. */
   grantCoachRole: (email: string, idJudoka: string, clubId?: string) => Promise<OperationResult>;
   /** ADMIN-1 : retire le rôle coach et les clubs coachés. */
   revokeCoachRole: (email: string, idJudoka: string) => Promise<OperationResult>;
+  /** CLUBADM-010 : nomme coach d'un club le compte de cet e-mail (admin global, ou admin de ce club). */
+  addClubCoach: (email: string, idClub: string, targetEmail: string) => Promise<OperationResult>;
+  /** CLUBADM-010 : retire un coach d'un club, ses autres clubs coachés restent. */
+  removeClubCoach: (email: string, idClub: string, idCoach: string) => Promise<OperationResult>;
   /** Retire le rôle administrateur d'un judoka. */
   revokeAdminRole: (email: string, idJudoka: string) => Promise<OperationResult>;
   /** Liste les clubs (avec leurs coachs et leur nombre de judokas) et les coachs. Admin uniquement. */

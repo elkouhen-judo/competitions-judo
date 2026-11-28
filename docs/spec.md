@@ -111,6 +111,7 @@ This specification does not define:
 - **CLUBADM-007**: Every club admin request outside their clubs is refused server-side, whatever the screen or the direct call.
 - **CLUBADM-008**: Only a trusted person enrolls a judoka in a club: the global `ADMIN`, or an admin of that club for that club. A judoka is enrolled directly in one club only: nobody, the global `ADMIN` included, adds a second structure directly. A coach, a parent or a judoka never adds a club to a judoka; a second membership is requested by the family and takes effect only once accepted by an admin of that structure, or by the global `ADMIN` when the structure has no admin.
 - **CLUBADM-009**: A club admin never changes the rights or clubs of a global `ADMIN`: neither « Retirer le rôle coach » nor « Retirer de vos clubs » is offered for that account, and the server refuses them.
+- **CLUBADM-010**: In « Clubs », each club card lists « Coachs du club » as chips and names a coach by the e-mail of an existing account (« Ajouter »). The global `ADMIN` does it for any club and any account with an e-mail; a club admin for their clubs and the people of their clubs only (CLUBADM-004). « × » removes the coach from that club only: their other coached clubs stay, and removing the last one removes the role (ROL-007). The card meta shows the judoka count only.
 
 ### 3.3 Competition rules
 
@@ -453,6 +454,7 @@ This specification does not define:
 - **AC-045**: Given a club admin import, when a row matches a judoka whose main club is another club or who has no club, then the row is refused and nothing is written (CLUBADM-003).
 - **AC-046**: Given any admin, global included, when they try to add a second structure to a judoka directly (« Changer de club » or import), then the request is refused (CLUBADM-008).
 - **AC-047**: Given a club admin, when they try to remove the coach role or a club of a global `ADMIN`, or to act on a profile outside their clubs, then the server refuses the request (CLUBADM-007, CLUBADM-009).
+- **AC-048**: Given a club admin of Judo Club Nantes, when they add the e-mail of a judoka of their club in « Coachs du club », then that account coaches Judo Club Nantes; the same action for a club they do not administer, or for a person outside their clubs, is refused (CLUBADM-010).
 - **AC-038**: Given an MCP client requests scopes outside the connected user's role perimeter, when the authorization or request is processed, then unsupported scopes are not granted and protected operations are rejected.
 - **AC-039**: Given an MCP OAuth request, when PKCE is missing/invalid or the redirect URI does not exactly match the registered client URI, then the request is rejected.
 

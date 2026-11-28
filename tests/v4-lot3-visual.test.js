@@ -235,6 +235,8 @@ function adminScenario() {
       };
     }
     if (request.method === "getUsersPage") return page(users);
+    if (request.method === "addClubCoach")
+      return { success: true, message: "Coach de Judo Club Nantes." };
     return null;
   };
 }
@@ -297,7 +299,22 @@ for (const [name, viewport] of [
     if (ASSERT) {
       const clubs = page.locator("#clubsList .admin-card");
       await expect(clubs).toHaveCount(2);
-      await expect(clubs.first().locator(".row-meta")).toHaveText("2 judokas · Tom Test");
+      await expect(clubs.first().locator(".row-meta")).toHaveText("2 judokas");
+      // CLUBADM-010 : les coachs du club et l'ajout par e-mail, sur la carte.
+      const coachSection = clubs.first().locator(".club-coaches");
+      await expect(coachSection.locator(".competition-chip")).toHaveText(["Tom Test ×"]);
+      await expect(clubs.last().locator(".club-coaches .field-hint")).toHaveText(
+        "Aucun coach : personne ne suit encore ses judokas."
+      );
+      await expect(coachSection.getByRole("button", { name: "Ajouter" })).toBeDisabled();
+      await coachSection
+        .getByRole("textbox", { name: "E-mail du nouveau coach de Judo Club Nantes" })
+        .fill("lea@example.com");
+      await expect(coachSection.getByRole("button", { name: "Ajouter" })).toBeEnabled();
+      await coachSection.getByRole("button", { name: "Ajouter" }).click();
+      await expect(page.locator(".toast")).toContainText("Coach de Judo Club Nantes.");
+      await page.getByRole("button", { name: "Fermer la notification" }).click();
+      await expect(page.locator(".toast")).toBeHidden();
       await clubs.last().locator(".page-menu summary").click();
       await expect(clubs.last().getByRole("menuitem")).toHaveText(["Renommer", "Supprimer"]);
       await clubs.last().locator(".page-menu summary").click();

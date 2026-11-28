@@ -336,6 +336,56 @@ test("CLUBADM-004 : retirer un coach ne lui enlève que les clubs de l'admin", a
   );
 });
 
+test("CLUBADM-010 : depuis la carte du club, l'admin du club nomme coach par e-mail une personne de son club", async () => {
+  const { admin, store } = createServices();
+  const result = await admin.addClubCoach("ca@example.com", "NANTES", " N1@Example.com ");
+  assert.match(result.message, /Coach de Judo Club Nantes/);
+  assert.deepEqual(
+    store.calls.filter(([name]) => name === "replaceCoachClubs"),
+    [["replaceCoachClubs", "N1", ["NANTES"]]]
+  );
+  await assert.rejects(
+    () => admin.addClubCoach("ca@example.com", "NANTES", "inconnu@example.com"),
+    /Aucun compte trouvé/
+  );
+  // Une personne d'un autre club, ou un club qu'il n'administre pas : refusé.
+  await assert.rejects(
+    () => admin.addClubCoach("ca@example.com", "NANTES", "r1@example.com"),
+    /hors de vos clubs/
+  );
+  await assert.rejects(
+    () => admin.addClubCoach("ca@example.com", "REZE", "n1@example.com"),
+    /hors de vos clubs/
+  );
+  // L'admin global nomme n'importe quel compte avec e-mail, pour n'importe quel club.
+  await admin.addClubCoach("admin@example.com", "REZE", "s1@example.com");
+  assert.deepEqual(store.calls.filter(([name]) => name === "replaceCoachClubs").pop(), [
+    "replaceCoachClubs",
+    "S1",
+    ["REZE"]
+  ]);
+});
+
+test("CLUBADM-010 : retirer un coach d'un club garde ses autres clubs coachés", async () => {
+  const { admin, store } = createServices();
+  const result = await admin.removeClubCoach("ca@example.com", "NANTES", "C1");
+  assert.match(result.message, /retiré de ce club/);
+  assert.deepEqual(
+    store.calls.filter(([name]) => name === "replaceCoachClubs"),
+    [["replaceCoachClubs", "C1", ["REZE"]]]
+  );
+  await assert.rejects(
+    () => admin.removeClubCoach("ca@example.com", "REZE", "C2"),
+    /hors de vos clubs/
+  );
+  await assert.rejects(
+    () => admin.removeClubCoach("ca@example.com", "NANTES", "C2"),
+    /ne coache pas ce club/
+  );
+  const last = await admin.removeClubCoach("admin@example.com", "REZE", "C2");
+  assert.match(last.message, /ne coache plus aucun club/);
+});
+
 test("CLUBADM-001 : les droits de l'admin global restent hors de portée d'un admin de club", async () => {
   const { admin, clubs } = createServices();
   await assert.rejects(

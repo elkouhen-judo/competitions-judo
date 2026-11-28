@@ -214,7 +214,7 @@
                     <span class="row-avatar" aria-hidden="true">{{ getNameInitials(club.name) }}</span>
                     <span class="row-copy">
                       <span class="card-title row-title">{{ club.name }}</span>
-                      <span class="row-meta">{{ club.judokaLabel }} · {{ club.coachLabel }}</span>
+                      <span class="row-meta">{{ club.judokaLabel }}</span>
                     </span>
                     <!-- V4 lot 3 : renommer et supprimer dans le menu du club. -->
                     <details class="page-menu card-menu">
@@ -224,6 +224,21 @@
                         <button v-if="club.canDelete" type="button" role="menuitem" class="page-menu-danger" :disabled="isSubmitting" @click="deleteClub(club.clubId, club.name)">Supprimer</button>
                       </div>
                     </details>
+                  </div>
+                  <!-- CLUBADM-010 : les coachs du club ; l'admin global ou un admin du club les nomme et les retire. -->
+                  <div class="club-admins club-coaches">
+                    <p class="club-admins-title">Coachs du club</p>
+                    <div v-if="club.coaches.length" class="competition-chip-list">
+                      <span v-for="person in club.coaches" :key="person.judokaId" class="competition-chip">
+                        {{ person.fullName }}
+                        <button type="button" class="competition-chip-remove" :aria-label="'Retirer ' + person.fullName + ' des coachs de ' + club.name" :disabled="isSubmitting" @click="removeClubCoach(club.clubId, person.judokaId, person.fullName)">×</button>
+                      </span>
+                    </div>
+                    <p v-else class="field-hint">Aucun coach : personne ne suit encore ses judokas.</p>
+                    <div class="club-admin-add">
+                      <input type="email" :id="'clubCoachEmail-' + club.clubId" autocomplete="off" placeholder="E-mail d'un compte existant" :aria-label="'E-mail du nouveau coach de ' + club.name" :value="clubCoachEmailDrafts[club.clubId] || ''" @input="updateClubCoachEmail(club.clubId, $event.target.value)" @keyup.enter="addClubCoach(club.clubId)">
+                      <button type="button" class="button-secondary" :disabled="isSubmitting || !(clubCoachEmailDrafts[club.clubId] || '').trim()" @click="addClubCoach(club.clubId)">Ajouter</button>
+                    </div>
                   </div>
                   <!-- CLUBADM-001 : les admins du club ; l'admin global les nomme et les retire. -->
                   <div v-if="isGlobalAdmin || club.admins.length" class="club-admins">

@@ -45,7 +45,9 @@
       // CLUBADM-001 : l'admin global voit tout ; un admin de club, ses clubs seulement.
       isGlobalAdmin: true,
       // E-mail saisi pour nommer un admin, par club.
-      adminEmailDrafts: {} as Record<string, string>
+      adminEmailDrafts: {} as Record<string, string>,
+      // CLUBADM-010 : e-mail saisi pour nommer un coach, par club.
+      coachEmailDrafts: {} as Record<string, string>
     });
     const isGlobalAdmin = window.Vue.computed(() => clubsData.isGlobalAdmin);
     let adminsViewModel: (typeof defaultAdminsViewState) | null = null;
@@ -176,14 +178,14 @@
     });
     const clubCards = window.Vue.computed(() =>
       clubsData.clubs.map((club) => {
-        const coachNames = clubsData.coaches
+        const clubCoaches = clubsData.coaches
           .filter((coach) => club.coachIds.includes(coach.judokaId))
-          .map((coach) => getJudokaDisplayName(coach) || coach.accountEmail);
+          .map((coach) => ({ judokaId: coach.judokaId, fullName: getJudokaDisplayName(coach) || coach.accountEmail }));
         return {
+          coaches: clubCoaches,
           clubId: club.clubId,
           name: club.name,
           judokaLabel: `${club.judokaCount} judoka${club.judokaCount > 1 ? "s" : ""}`,
-          coachLabel: coachNames.length ? coachNames.join(", ") : "Aucun coach",
           canDelete: clubsData.isGlobalAdmin && club.judokaCount === 0 && club.coachIds.length === 0,
           admins: (club.adminIds || [])
             .map((id) => clubsData.clubAdmins.find((person) => person.judokaId === id))
@@ -246,7 +248,10 @@
           withDe: ui.withDe,
           addClubAdmin,
           removeClubAdmin,
-          updateClubAdminEmail
+          updateClubAdminEmail,
+          addClubCoach,
+          removeClubCoach,
+          updateClubCoachEmail
         },
         {
           importSeasonOptions: window.Vue.computed(() => importSeasonOptions),
@@ -287,6 +292,7 @@
           hasClubs,
           isGlobalAdmin,
           clubAdminEmailDrafts: window.Vue.computed(() => clubsData.adminEmailDrafts),
+      clubCoachEmailDrafts: window.Vue.computed(() => clubsData.coachEmailDrafts),
           importClubName: window.Vue.computed(() => (clubOptions.value.length === 1 ? clubOptions.value[0].name : ""))
         }
       );
@@ -462,7 +468,15 @@
     }
 
     // Après une modification de club, on recharge la gestion (utilisateurs et clubs) pour rester cohérent.
-    function runClubAction<M extends "saveClub" | "deleteClub" | "setCoachClubs" | "addClubAdmin" | "removeClubAdmin">(
+    type ClubActionMethod =
+      | "saveClub"
+      | "deleteClub"
+      | "setCoachClubs"
+      | "addClubAdmin"
+      | "removeClubAdmin"
+      | "addClubCoach"
+      | "removeClubCoach";
+    function runClubAction<M extends ClubActionMethod>(
       method: M,
       args: import("./types").RpcClientArgs<M>,
       onSuccess?: () => void
@@ -556,6 +570,30 @@
         danger: true
       });
       if (confirmed) runClubAction("removeClubAdmin", [clubId, judokaId]);
+    }
+
+    // CLUBADM-010 : sur la carte du club, on nomme un coach par l'e-mail de son compte.
+    function updateClubCoachEmail(clubId: string, value: string) {
+      clubsData.coachEmailDrafts = { ...clubsData.coachEmailDrafts, [clubId]: String(value || "") };
+    }
+
+    function addClubCoach(clubId: string) {
+      const targetEmail = cleanText(clubsData.coachEmailDrafts[clubId]);
+      if (!targetEmail) {
+        showError({ message: "Saisissez l'e-mail du compte." });
+        return;
+      }
+      runClubAction("addClubCoach", [clubId, targetEmail], () => updateClubCoachEmail(clubId, ""));
+    }
+
+    async function removeClubCoach(clubId: string, judokaId: string, fullName: string) {
+      const confirmed = await notifications.confirmAction({
+        message: `Retirer ${fullName} des coachs de ${getClubName(clubId)} ? Ses autres clubs coachés restent.`,
+        confirmLabel: "Retirer",
+        cancelLabel: "Annuler",
+        danger: true
+      });
+      if (confirmed) runClubAction("removeClubCoach", [clubId, judokaId]);
     }
 
     function getClubName(clubId: string): string {
