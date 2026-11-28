@@ -90,10 +90,17 @@ export default function createUserContextService(
 
     if (isCoach(domainUser)) {
       // Un coach ne voit que les judokas des clubs qu'il coache (et son propre profil).
+      // COACH-ROLE : un parent qui coache garde aussi ses enfants.
       coachClubIds = identity.coachClubIds;
-      const clubJudokas = await judokasRepository.listByClubIds(coachClubIds);
+      const childIds = isParent(domainUser) ? identity.childJudokaIds : [];
+      const [clubJudokas, children] = await Promise.all([
+        judokasRepository.listByClubIds(coachClubIds),
+        childIds.length ? judokasRepository.listByIds(childIds) : Promise.resolve([])
+      ]);
+      const byId = new Map<string, JudokaRow>();
+      [user, ...clubJudokas, ...children].forEach((j) => byId.set(String(j.id_judoka), j));
       const includesSelf = clubJudokas.some((j) => String(j.id_judoka) === String(user.id_judoka));
-      judokas = includesSelf ? clubJudokas : [user, ...clubJudokas];
+      judokas = includesSelf || children.length ? [...byId.values()] : [user, ...clubJudokas];
       managedJudokaScope = createManagedJudokaScope(judokas.map((j) => String(j.id_judoka)));
     } else if (isAdmin(domainUser)) {
       judokas = await judokasRepository.listAll();

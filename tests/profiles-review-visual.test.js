@@ -283,7 +283,7 @@ for (const [name, viewport] of VIEWPORTS) {
       .toEqual([["j-tom", ["club-nantes", "pole-espoir"]]]);
     await page.locator(".admin-sub-tabs").getByRole("button", { name: "Utilisateurs" }).click();
 
-    // ADMIN-1 : nommer coach un judoka ; jamais un parent.
+    // ROL-007 : nommer coach, c'est affecter à un club ; un parent avec e-mail peut aussi coacher.
     const card = (fullName) => cards.filter({ hasText: fullName });
     await card("Léa Test").locator(".card-menu summary").click();
     await page.screenshot({
@@ -291,10 +291,21 @@ for (const [name, viewport] of VIEWPORTS) {
       animations: "disabled"
     });
     await card("Léa Test").getByRole("menuitem", { name: "Nommer coach" }).click();
+    const coachChoice = card("Léa Test").locator(".admin-user-club-choice");
+    await coachChoice
+      .getByRole("combobox", { name: "Club à coacher" })
+      .selectOption({ label: "Pôle Espoir" });
+    await page.screenshot({
+      path: `output/playwright/profiles-admin-${name}-02b-club-a-coacher.png`,
+      animations: "disabled"
+    });
+    await coachChoice.getByRole("button", { name: "Nommer coach" }).click();
     await expect
-      .poll(() => rpc.filter((r) => r.method === "grantCoachRole").map((r) => r.args[0]))
-      .toEqual(["j-lea"]);
-    await expect(card("Max Test").getByRole("menuitem", { name: "Nommer coach" })).toHaveCount(0);
+      .poll(() => rpc.filter((r) => r.method === "grantCoachRole").map((r) => r.args))
+      .toEqual([["j-lea", "pole-espoir"]]);
+    await card("Max Test").locator(".card-menu summary").click();
+    await expect(card("Max Test").getByRole("menuitem", { name: "Nommer coach" })).toHaveCount(1);
+    await card("Max Test").locator(".card-menu summary").click();
 
     // Retirer le rôle coach demande confirmation dans l'appli.
     await card("Tom Test").locator(".card-menu summary").click();

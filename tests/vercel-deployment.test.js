@@ -481,7 +481,8 @@ test("admin can manage admins from a dedicated screen", () => {
     /async function grantAdminRole\(email: string,\s*targetEmail: string\)/
   );
   assert.match(adminService, /const targetModel = createJudoka\(toCanonicalJudoka\(target\)\);/);
-  assert.match(adminService, /targetModel\.grantAdminRole\(\)/);
+  // ADMIN-ROLE : l'admin global est le seul statut ; il se pose par l'indicateur is_admin.
+  assert.match(adminService, /judokasRepository\.setAdminFlag\(target\.id_judoka, true\)/);
   assert.match(adminService, /targetModel\.revokeAdminRole\(user\.id_judoka\)/);
   // Un coach promu admin garde son rôle coach : le droit admin est un indicateur séparé.
   assert.match(adminService, /judokasRepository\.setAdminFlag\(target\.id_judoka, true\)/);

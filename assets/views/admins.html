@@ -61,12 +61,25 @@
                     <div class="page-menu-list" role="menu">
                       <button v-if="managedUser.canHaveClub && hasClubs" type="button" role="menuitem" :disabled="isSubmitting" @click="openUserClubChoice(managedUser.judokaId, managedUser.clubIds, managedUser.clubId); $event.target.closest('details').open = false">{{ isGlobalAdmin ? "Changer de club" : "Retirer de vos clubs" }}</button>
                       <!-- ADMIN-1 : le rôle coach se donne et se retire ici, sans import CSV. -->
-                      <button v-if="managedUser.canBeCoach" type="button" role="menuitem" :disabled="isSubmitting" @click="grantCoachRole(managedUser.judokaId, managedUser.fullName)">Nommer coach</button>
+                      <button v-if="managedUser.canBeCoach" type="button" role="menuitem" :disabled="isSubmitting" @click="openCoachClubChoice(managedUser.judokaId, managedUser.coachClubOptions.map((club) => club.clubId)); $event.target.closest('details').open = false">{{ managedUser.isCoach ? "Coacher un autre club" : "Nommer coach" }}</button>
                       <button v-if="managedUser.isCoach" type="button" role="menuitem" :disabled="isSubmitting" @click="revokeCoachRole(managedUser.judokaId, managedUser.fullName)">Retirer le rôle coach</button>
                       <hr v-if="isGlobalAdmin && !managedUser.isAdmin" class="page-menu-separator">
                       <button v-if="isGlobalAdmin && !managedUser.isAdmin" type="button" role="menuitem" class="page-menu-danger" :disabled="isSubmitting" @click="deleteUser(managedUser.judokaId, managedUser.fullName)">Supprimer le compte…</button>
                     </div>
                   </details>
+                </div>
+                <!-- COACH-ROLE : on est coach parce qu'on coache un club ; le choix du club ouvre l'affectation. -->
+                <div v-if="coachingUserId === managedUser.judokaId" class="admin-user-club-choice" role="group" :aria-label="'Club à coacher par ' + managedUser.fullName">
+                  <label class="choice-label" :for="'coachClub-' + managedUser.judokaId">Club à coacher</label>
+                  <select :id="'coachClub-' + managedUser.judokaId" class="pick-select" :disabled="isSubmitting" v-model="coachClubDraft">
+                    <option value="">Choisissez un club</option>
+                    <option v-for="club in managedUser.coachClubOptions" :key="club.clubId" :value="club.clubId">{{ club.name }}</option>
+                  </select>
+                  <p class="field-hint">{{ managedUser.fullName }} sera coach de ce club et verra ses judokas.</p>
+                  <div class="admin-user-club-actions">
+                    <button class="button-secondary" type="button" @click="openCoachClubChoice(managedUser.judokaId)">Annuler</button>
+                    <button type="button" :disabled="isSubmitting || !coachClubDraft" @click="grantCoachRole(managedUser.judokaId, managedUser.fullName)">Nommer coach</button>
+                  </div>
                 </div>
                 <!-- CLUBADM-008 : un judoka est inscrit directement dans un seul club ; une autre structure
                      (pôle espoir…) s'ajoute par une demande acceptée, et se retire ici. -->

@@ -23,7 +23,6 @@ import type {
   createWeightCategory,
   createYearInCategory
 } from "../domain/category-reference";
-import type { AccessRole } from "../domain/access/role";
 import { parseCsv } from "../shared/csv";
 import { getSeasonStartYear } from "../domain/season";
 
@@ -378,9 +377,6 @@ function createUserImportController(deps: UserImportControllerDeps) {
     }
 
     if (profileType === "PARENT") {
-      if (rawRole === "COACH") {
-        throw new Error("Un profil PARENT ne peut pas être COACH.");
-      }
       if (rawParentEmail) {
         throw new Error("Un profil PARENT ne peut pas avoir de parentEmail.");
       }
@@ -393,6 +389,8 @@ function createUserImportController(deps: UserImportControllerDeps) {
     if (rawRole === "COACH" && !rawEmail) {
       throw new Error("Un coach doit avoir un email pour se connecter.");
     }
+    // COACH-ROLE : le rôle n'est plus écrit par l'import ; « COACH » affecte au club de la ligne
+    // (assignImportedJudokaToClub) et la base en déduit le rôle.
 
     let parent: JudokaRow | null = null;
     let pendingParentEmail: string | null = null;
@@ -415,7 +413,6 @@ function createUserImportController(deps: UserImportControllerDeps) {
 
     if (rawEmail) {
       const accountProfile = await createAccountProfile(context, "JUDOKA", prenom, nom, rawEmail, {
-        ...(rawRole ? { accessRole: rawRole as AccessRole } : {}),
         ageCategory,
         beltColor,
         gender,
@@ -451,7 +448,6 @@ function createUserImportController(deps: UserImportControllerDeps) {
 
       const existingId = existingChild.id_judoka;
       const profileUpdates = buildChangedImportProfileUpdates(existingChild, {
-        ...(rawRole ? { accessRole: rawRole as AccessRole } : {}),
         ageCategory,
         beltColor,
         gender,
@@ -545,13 +541,17 @@ function createUserImportController(deps: UserImportControllerDeps) {
     return { email: null, message: "Profil judoka créé." };
   }
 
+  function isCoachRow(row: Record<string, string>): boolean {
+    return cleanText(row.role).toUpperCase() === "COACH";
+  }
+
   // Colonne « club » facultative : nom d'un club existant (insensible à la casse).
   function resolveImportClubId(clubs: { id_club: string; nom: string }[], row: Record<string, string>): string {
     const clubName = cleanText(row.club);
     if (!clubName) {
       return "";
     }
-    if (createProfileType(row.profiletype) === "PARENT") {
+    if (createProfileType(row.profiletype) === "PARENT" && !isCoachRow(row)) {
       throw new Error("Un profil PARENT n'appartient pas à un club.");
     }
     const club = clubs.find(
@@ -615,12 +615,13 @@ function createUserImportController(deps: UserImportControllerDeps) {
     }
     // CLUB-007 / CLUBADM-008 : un judoka sans club est inscrit dans le club du CSV. Inscrit ailleurs,
     // seul un coach est accepté (assertSingleDirectClub) : il coache ce club sans y être inscrit.
+    // Un parent n'est inscrit dans aucun club.
     const clubIds = getJudokaClubIds(judoka);
-    if (!clubIds.length) {
+    if (!clubIds.length && String(judoka.profile_type || "") === "JUDOKA") {
       await judokasRepository.setClubs(judoka.id_judoka, [clubId], clubId);
     }
-    // Un coach importé avec un club coache ce club (en plus de ses clubs existants).
-    if (clubsRepository && String(judoka.role || "").toUpperCase() === "COACH") {
+    // COACH-ROLE : une ligne COACH, ou un coach existant, coache ce club (en plus des autres).
+    if (clubsRepository && (isCoachRow(row) || String(judoka.role || "").toUpperCase() === "COACH")) {
       const coachClubIds = await clubsRepository.listClubIdsByCoach(judoka.id_judoka);
       if (!coachClubIds.includes(clubId)) {
         await clubsRepository.replaceCoachClubs(judoka.id_judoka, [...coachClubIds, clubId]);
@@ -660,7 +661,7 @@ function createUserImportController(deps: UserImportControllerDeps) {
     if (clubName && clubName.toLocaleLowerCase("fr") !== cleanText(forcedClub.nom).toLocaleLowerCase("fr")) {
       throw new Error(`Club de la ligne différent de ${forcedClub.nom}.`);
     }
-    if (cleanText(row.club) && createProfileType(row.profiletype) === "PARENT") {
+    if (cleanText(row.club) && createProfileType(row.profiletype) === "PARENT" && !isCoachRow(row)) {
       throw new Error("Un profil PARENT n'appartient pas à un club.");
     }
     const existing = await findImportedJudoka(row);
@@ -714,7 +715,18 @@ function createUserImportController(deps: UserImportControllerDeps) {
           }
         }
         const isParentRow = createProfileType(row.profiletype) === "PARENT";
-        const rowClubId = forcedClub ? (isParentRow ? "" : String(forcedClub.id_club)) : resolveImportClubId(clubs, row);
+        const rowClubId = forcedClub
+          ? isParentRow && !isCoachRow(row)
+            ? ""
+            : String(forcedClub.id_club)
+          : resolveImportClubId(clubs, row);
+        // COACH-ROLE : on ne devient coach qu'en coachant un club.
+        if (isCoachRow(row) && !rowClubId) {
+          const existingCoach = await findImportedJudoka(row);
+          if (String(existingCoach?.role || "").toUpperCase() !== "COACH") {
+            throw new Error("Un coach s'affecte à un club : renseignez la colonne club.");
+          }
+        }
         await assertSingleDirectClub(row, rowClubId);
         const outcome = await importUserRow(importContext, row);
         if (createdParentEmail) {
@@ -991,16 +1003,12 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
       throw new Error("Aucun judoka trouvé avec cet email.");
     }
 
-    const targetModel = createJudoka(toCanonicalJudoka(target));
-    if (targetModel.isCoach()) {
-      // Un coach devenu admin garde son rôle coach : le droit admin est un indicateur séparé.
-      if (targetModel.isAdmin()) {
-        throw new Error("Cet utilisateur est déjà admin.");
-      }
-      await judokasRepository.setAdminFlag(target.id_judoka, true);
-    } else {
-      await judokasRepository.update(target.id_judoka, targetModel.grantAdminRole());
+    // ADMIN-ROLE : l'admin global est le seul statut hors affectation ; c'est l'indicateur is_admin,
+    // indépendant du rôle (un coach devenu admin reste coach).
+    if (createJudoka(toCanonicalJudoka(target)).isAdmin()) {
+      throw new Error("Cet utilisateur est déjà admin.");
     }
+    await judokasRepository.setAdminFlag(target.id_judoka, true);
 
     return {
       success: true,
@@ -1010,55 +1018,42 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
   }
 
   // ADMIN-1 : le rôle coach se donne et se retire depuis « Utilisateurs », comme à l'import (AUTH-014).
-  async function grantCoachRole(email: string, idJudoka: string) {
+  // COACH-ROLE : on est coach parce qu'on coache au moins un club. « Nommer coach » affecte donc la
+  // personne à un club ; la base pose le rôle (coach_clubs_sync_role). Tout compte avec un e-mail,
+  // parent compris, peut coacher.
+  async function grantCoachRole(email: string, idJudoka: string, clubId?: string) {
     const scope = await requireAccessManager(email);
     if (!idJudoka) throw new Error("Judoka obligatoire.");
     const target = await userContextService.getJudokaById(idJudoka);
     if (!target) throw new Error("Judoka introuvable.");
+    if (!clubsRepository) throw new Error("Gestion des clubs indisponible.");
+    const requested = String(clubId || "").trim() || (!scope.isGlobalAdmin && scope.clubIds.length === 1 ? scope.clubIds[0] : "");
+    if (!requested) throw new Error("Choisissez le club à coacher.");
     if (!scope.isGlobalAdmin) {
-      return grantClubCoachRole(scope, target);
+      // CLUBADM-004 : pour ses clubs, et une personne de ses clubs (membre ou parent d'un membre).
+      if (!scope.clubIds.includes(requested)) throw new Error("Club hors de vos clubs.");
+      await assertInClubPeople(scope, target);
     }
-    if (String(target.profile_type || "").toUpperCase() === "PARENT") {
-      throw new Error("Un profil PARENT ne peut pas être coach.");
-    }
+    const club = (await clubsRepository.listAll()).find((candidate) => String(candidate.id_club) === requested);
+    if (!club) throw new Error("Club introuvable.");
     if (!cleanText(target.email)) {
       throw new Error("Un coach doit avoir un e-mail de connexion.");
     }
-    const currentRole = String(target.role || "").toUpperCase();
-    if (currentRole === "COACH") throw new Error("Ce judoka est déjà coach.");
-    // ROL-004a : un ancien admin « role = ADMIN » garde ses droits admin par l'indicateur séparé,
-    // posé avant le changement de rôle pour ne jamais perdre l'admin si la seconde écriture échoue.
-    if (currentRole === "ADMIN" && !target.is_admin) {
-      await judokasRepository.setAdminFlag(idJudoka, true);
+    const coachClubIds = await clubsRepository.listClubIdsByCoach(target.id_judoka);
+    if (coachClubIds.map(String).includes(requested)) {
+      throw new Error(`Ce compte coache déjà ${club.nom}.`);
     }
-    await judokasRepository.update(idJudoka, { accessRole: "COACH" });
-    return { success: true, message: "Rôle coach accordé. Cochez ses clubs dans « Clubs »." };
+    await clubsRepository.replaceCoachClubs(target.id_judoka, [...coachClubIds.map(String), requested]);
+    return { success: true, message: `Coach de ${club.nom}.` };
   }
 
-  // CLUBADM-004 : un admin de club nomme coach un judoka de ses clubs, qui coache alors ces clubs.
-  async function grantClubCoachRole(scope: AccessScope, target: JudokaRow) {
-    const clubIds = getJudokaClubIds(target).filter((id) => scope.clubIds.includes(String(id)));
-    if (!clubIds.length) throw new Error("Profil hors de vos clubs.");
-    if (String(target.profile_type || "").toUpperCase() === "PARENT") {
-      throw new Error("Un profil PARENT ne peut pas être coach.");
+  async function assertInClubPeople(scope: AccessScope, target: JudokaRow): Promise<void> {
+    if (getJudokaClubIds(target).some((id) => scope.clubIds.includes(String(id)))) return;
+    const people = await loadClubPeople(scope.clubIds);
+    const id = String(target.id_judoka);
+    if (!people.parentIds.includes(id) && !people.coachIds.includes(id)) {
+      throw new Error("Profil hors de vos clubs.");
     }
-    if (!cleanText(target.email)) {
-      throw new Error("Un coach doit avoir un e-mail de connexion.");
-    }
-    if (!clubsRepository) throw new Error("Gestion des clubs indisponible.");
-    const currentRole = String(target.role || "").toUpperCase();
-    const coachClubIds = currentRole === "COACH" ? await clubsRepository.listClubIdsByCoach(target.id_judoka) : [];
-    if (clubIds.every((id) => coachClubIds.includes(String(id)))) {
-      throw new Error("Ce judoka coache déjà votre club.");
-    }
-    if (currentRole === "ADMIN" && !target.is_admin) {
-      await judokasRepository.setAdminFlag(target.id_judoka, true);
-    }
-    if (currentRole !== "COACH") {
-      await judokasRepository.update(target.id_judoka, { accessRole: "COACH" });
-    }
-    await clubsRepository.replaceCoachClubs(target.id_judoka, [...new Set([...coachClubIds, ...clubIds.map(String)])]);
-    return { success: true, message: "Rôle coach accordé pour votre club." };
   }
 
   // CLUBADM-004 : un admin de club retire seulement ses clubs ; le rôle part avec le dernier club coaché.
@@ -1073,9 +1068,7 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
       throw new Error("Ce coach ne coache pas vos clubs.");
     }
     const remaining = coachClubIds.filter((id) => !scope.clubIds.includes(String(id)));
-    if (!remaining.length) {
-      await judokasRepository.update(target.id_judoka, { accessRole: "NORMAL" });
-    }
+    // COACH-ROLE : le rôle part avec le dernier club coaché (base).
     await clubsRepository.replaceCoachClubs(target.id_judoka, remaining);
     return {
       success: true,
@@ -1094,9 +1087,7 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
       return revokeClubCoachRole(scope, target);
     }
     if (!clubsRepository) throw new Error("Gestion des clubs indisponible.");
-    // Le rôle part d'abord (c'est lui qui donne l'accès) ; puis les clubs coachés, devenus sans effet.
-    // Le club du judoka et ses données restent.
-    await judokasRepository.update(idJudoka, { accessRole: "NORMAL" });
+    // COACH-ROLE : sans club coaché, la base retire le rôle. Le club du judoka et ses données restent.
     await clubsRepository.replaceCoachClubs(idJudoka, []);
     return { success: true, message: "Rôle coach retiré." };
   }

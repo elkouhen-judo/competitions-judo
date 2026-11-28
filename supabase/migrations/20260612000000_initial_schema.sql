@@ -767,6 +767,57 @@ with check (true);
 revoke all on table public.club_admins from anon, authenticated;
 grant select, insert, update, delete on table public.club_admins to service_role;
 
+-- COACH-ROLE : on est coach parce qu'on coache au moins un club. Le rôle suit les affectations,
+-- quel que soit le chemin d'écriture (écran, import, MCP). Un ancien rôle ADMIN garde ses droits
+-- par l'indicateur is_admin quand il devient coach.
+create or replace function public.sync_coach_role(p_id_judoka text)
+returns void
+language sql
+as $$
+  update public.judokas j
+  set is_admin = j.is_admin or j.role = 'ADMIN',
+      role = case
+        when exists (select 1 from public.coach_clubs cc where cc.id_coach = j.id_judoka) then 'COACH'
+        when j.role = 'COACH' then 'NORMAL'
+        else j.role
+      end
+  where j.id_judoka = p_id_judoka;
+$$;
+
+create or replace function public.coach_clubs_sync_role()
+returns trigger
+language plpgsql
+as $$
+begin
+  if tg_op in ('DELETE', 'UPDATE') then
+    perform public.sync_coach_role(old.id_coach);
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') then
+    perform public.sync_coach_role(new.id_coach);
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists coach_clubs_sync_role on public.coach_clubs;
+create trigger coach_clubs_sync_role
+after insert or update or delete on public.coach_clubs
+for each row
+execute function public.coach_clubs_sync_role();
+
+revoke all on function public.sync_coach_role(text) from public, anon, authenticated;
+revoke all on function public.coach_clubs_sync_role() from public, anon, authenticated;
+
+-- ADMIN-ROLE : l'admin global est l'indicateur is_admin ; l'ancienne valeur de rôle ADMIN disparaît.
+update public.judokas
+set is_admin = true, role = 'NORMAL'
+where role = 'ADMIN';
+
+-- Les comptes déjà marqués COACH sans club coaché redeviennent NORMAL, et inversement.
+select public.sync_coach_role(j.id_judoka)
+from public.judokas j
+where (j.role = 'COACH') <> exists (select 1 from public.coach_clubs cc where cc.id_coach = j.id_judoka);
+
 -- STAT-17 : données du tableau de bord coach en un appel : les compétitions du périmètre
 -- (clubs du résultat ou judokas autorisés, dates, catégorie d'âge), les combats des compétitions choisies
 -- (toutes si aucune) et leurs points. Rien n'est calculé ici : les statistiques restent en

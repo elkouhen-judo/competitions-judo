@@ -162,9 +162,10 @@
       clubId: user.clubId || "",
       clubIds: Array.isArray(user.clubIds) && user.clubIds.length ? user.clubIds : user.clubId ? [user.clubId] : [],
       canHaveClub: user.profileType !== "PARENT",
-      // ADMIN-1 : un judoka avec e-mail peut être nommé coach ; un parent jamais.
+      // COACH-ROLE : tout compte avec e-mail, parent compris, peut coacher un club ; on est coach
+      // tant qu'on coache au moins un club (les clubs encore possibles sont calculés par l'écran).
       isCoach: user.accessRole === "COACH",
-      canBeCoach: user.profileType !== "PARENT" && Boolean(user.accountEmail) && user.accessRole !== "COACH",
+      canBeCoach: Boolean(user.accountEmail),
       ageCategory: user.profileType === "PARENT" ? "" : user.ageCategory || "",
       flag: getManagedUserFlag(user, currentSeasonStartYear)
     }));

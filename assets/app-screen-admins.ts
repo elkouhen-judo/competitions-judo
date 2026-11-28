@@ -32,7 +32,10 @@
       // ADMIN-3 : utilisateur dont le choix de club est ouvert.
       changingClubUserId: "",
       // CLUB-001 : clubs cochés et club principal en cours de choix, enregistrés ensemble.
-      userClubDraft: { clubIds: [] as string[], mainClubId: "" }
+      userClubDraft: { clubIds: [] as string[], mainClubId: "" },
+      // COACH-ROLE : utilisateur dont le choix du club à coacher est ouvert, et le club choisi.
+      coachingUserId: "",
+      coachClubDraft: ""
     };
     // Clubs et coachs (gestion des clubs, réservée aux admins).
     const clubsData = window.Vue.reactive({
@@ -118,7 +121,12 @@
         const meta = [user.roleLabel, user.ageCategory, clubNames].filter(Boolean).join(" · ");
         // CLUBADM-009 : un admin de club n'agit pas sur un admin global.
         const isProtected = !clubsData.isGlobalAdmin && user.isAdmin;
-        return { ...user, meta, isProtected, initials: getNameInitials(user.fullName) };
+        // COACH-ROLE : les clubs qu'il peut encore coacher (tous, ou ceux de l'admin de club).
+        const coachClubOptions = clubsData.clubs
+          .filter((club) => !club.coachIds.includes(user.judokaId))
+          .map((club) => ({ clubId: club.clubId, name: club.name }));
+        const canBeCoach = user.canBeCoach && coachClubOptions.length > 0;
+        return { ...user, meta, isProtected, canBeCoach, coachClubOptions, initials: getNameInitials(user.fullName) };
       })
     );
     // CLUBADM-002 : un admin de club ne voit pas les profils sans club.
@@ -234,6 +242,7 @@
           toggleUserClubDraft,
           setUserMainClubDraft,
           openUserClubChoice,
+          openCoachClubChoice,
           withDe: ui.withDe,
           addClubAdmin,
           removeClubAdmin,
@@ -619,11 +628,25 @@
     }
 
     // ADMIN-1 : nommer un coach se fait d'un toucher ; le retirer demande confirmation (UIX-038).
+    // COACH-ROLE : « Nommer coach » ouvre le choix du club à coacher sous la ligne.
+    function openCoachClubChoice(judokaId: string, clubIds: string[] = []) {
+      const viewModel = getAdminsViewModel();
+      const isOpen = viewModel.coachingUserId === judokaId;
+      viewModel.coachingUserId = isOpen ? "" : judokaId;
+      viewModel.coachClubDraft = !isOpen && clubIds.length === 1 ? clubIds[0] : "";
+    }
+
     function grantCoachRole(judokaId: string, fullName: string) {
+      const clubId = getAdminsViewModel().coachClubDraft;
+      if (!clubId) {
+        showError({ message: "Choisissez le club à coacher." });
+        return;
+      }
       app.runServer(
         "grantCoachRole",
-        [judokaId],
+        [judokaId, clubId],
         (response) => {
+          getAdminsViewModel().coachingUserId = "";
           showSuccess(response.message || `${fullName} est coach.`);
           refreshAdminsManagement();
         },

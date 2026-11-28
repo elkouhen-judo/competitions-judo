@@ -304,7 +304,9 @@ function getCompetitionScope(identity) {
   const domainUser = toCanonicalJudoka(identity.user);
   const selfId = String(identity.user.id_judoka);
   if (permissions.isCoach(domainUser)) {
-    return { clubIds: identity.coachClubIds, judokaIds: [selfId] };
+    // COACH-ROLE : un parent qui coache voit aussi les compétitions de ses enfants.
+    const childIds = permissions.isParent(domainUser) ? identity.childJudokaIds : [];
+    return { clubIds: identity.coachClubIds, judokaIds: [selfId, ...childIds] };
   }
   if (permissions.isParent(domainUser)) {
     return { judokaIds: [selfId, ...identity.childJudokaIds] };

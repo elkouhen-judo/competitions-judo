@@ -2734,47 +2734,50 @@ function coachRoleFixture() {
   });
 }
 
-test("ADMIN-1 : grantCoachRole nomme coach un judoka avec e-mail, jamais un parent", async () => {
+test("COACH-ROLE : nommer coach affecte à un club, parent compris ; la base pose le rôle", async () => {
   const { service, calls } = coachRoleFixture();
 
-  const result = await service.methods.grantCoachRole("admin@example.com", "JUDO1");
+  const result = await service.methods.grantCoachRole("admin@example.com", "JUDO1", "NANTES");
   assert.equal(result.success, true);
-  assert.deepEqual(calls.updated, [{ idJudoka: "JUDO1", changes: { accessRole: "COACH" } }]);
+  assert.match(result.message, /Coach de Judo Club Nantes/);
+  await service.methods.grantCoachRole("admin@example.com", "PAR1", "NANTES");
+  assert.deepEqual(calls.coachClubs, [
+    ["JUDO1", ["NANTES"]],
+    ["PAR1", ["NANTES"]]
+  ]);
+  // Le rôle n'est plus écrit par le service : la base le déduit des affectations.
+  assert.deepEqual(calls.updated, []);
 
   await assert.rejects(
-    () => service.methods.grantCoachRole("admin@example.com", "PAR1"),
-    /Un profil PARENT ne peut pas être coach/
+    () => service.methods.grantCoachRole("admin@example.com", "JUDO1"),
+    /Choisissez le club/
   );
   await assert.rejects(
-    () => service.methods.grantCoachRole("admin@example.com", "JUDO2"),
+    () => service.methods.grantCoachRole("admin@example.com", "JUDO2", "NANTES"),
     /e-mail de connexion/
   );
   await assert.rejects(
-    () => service.methods.grantCoachRole("admin@example.com", "COACH1"),
-    /déjà coach/
-  );
-  await assert.rejects(
-    () => service.methods.grantCoachRole("lea@example.com", "JUDO1"),
+    () => service.methods.grantCoachRole("lea@example.com", "JUDO1", "NANTES"),
     /réservée aux admins/
   );
 });
 
-test("ADMIN-1 : un admin nommé coach garde ses droits admin (ROL-004a)", async () => {
+test("ADMIN-ROLE : « Ajouter un admin » pose seulement l'indicateur d'admin global", async () => {
   const { service, calls } = coachRoleFixture();
-  await service.methods.grantCoachRole("admin@example.com", "ADM2");
+  await service.methods.grantAdminRole("admin@example.com", "lea@example.com");
 
-  assert.deepEqual(calls.updated, [{ idJudoka: "ADM2", changes: { accessRole: "COACH" } }]);
-  assert.deepEqual(calls.adminFlags, [["ADM2", true]]);
+  assert.deepEqual(calls.adminFlags, [["JUDO1", true]]);
+  assert.deepEqual(calls.updated, []);
 });
 
-test("ADMIN-1 : revokeCoachRole retire le rôle coach et ses clubs coachés", async () => {
+test("COACH-ROLE : retirer le rôle coach retire tous ses clubs coachés", async () => {
   const { service, calls } = coachRoleFixture();
 
   const result = await service.methods.revokeCoachRole("admin@example.com", "COACH1");
 
   assert.equal(result.success, true);
   assert.deepEqual(calls.coachClubs, [["COACH1", []]]);
-  assert.deepEqual(calls.updated, [{ idJudoka: "COACH1", changes: { accessRole: "NORMAL" } }]);
+  assert.deepEqual(calls.updated, []);
   await assert.rejects(
     () => service.methods.revokeCoachRole("admin@example.com", "JUDO1"),
     /n'est pas coach/
@@ -3402,24 +3405,29 @@ test("importUsersCsv reuses per-file lookups for repeated parent links", async (
   assert.deepEqual(calls.lookups.linksByParent, ["PARENT1"]);
 });
 
-test("importUsersCsv grants the COACH role to a judoka row with an account email", async () => {
+test("COACH-ROLE : une ligne COACH de l'import affecte au club de la ligne", async () => {
   const { service, calls } = createTestAdminService({});
 
   const csv =
-    "profileType,prenom,nom,email,parentEmail,role,ageCategory\n" +
-    "JUDOKA,Karim,Haddad,karim.haddad@example.com,,COACH,\n";
+    "profileType,prenom,nom,email,parentEmail,role,club\n" +
+    "JUDOKA,Karim,Haddad,karim.haddad@example.com,,COACH,Judo Club Nantes\n" +
+    "JUDOKA,Sami,Haddad,sami.haddad@example.com,,COACH,\n";
 
   const summary = await service.methods.importUsersCsv("admin@example.com", csv);
 
-  assert.equal(summary.success, true);
+  assert.equal(summary.imported, 1);
+  assert.match(summary.results[1].message, /Un coach s'affecte à un club/);
   assert.equal(calls.inserted.length, 1);
-  assert.equal(calls.inserted[0].judoka.accessRole, "COACH");
+  assert.notEqual(calls.inserted[0].judoka.accessRole, "COACH");
+  assert.deepEqual(calls.coachClubs, [[calls.inserted[0].judoka.judokaId, ["NANTES"]]]);
 });
 
 test("importUsersCsv rejects a COACH role without an account email", async () => {
   const { service, calls } = createTestAdminService({});
 
-  const csv = "profileType,prenom,nom,email,parentEmail,role\n" + "JUDOKA,Karim,Haddad,,,COACH\n";
+  const csv =
+    "profileType,prenom,nom,email,parentEmail,role,club\n" +
+    "JUDOKA,Karim,Haddad,,,COACH,Judo Club Nantes\n";
 
   const summary = await service.methods.importUsersCsv("admin@example.com", csv);
 
@@ -3428,18 +3436,19 @@ test("importUsersCsv rejects a COACH role without an account email", async () =>
   assert.equal(calls.inserted.length, 0);
 });
 
-test("importUsersCsv rejects a COACH role on a PARENT row", async () => {
+test("COACH-ROLE : un parent importé avec COACH coache le club sans y être inscrit", async () => {
   const { service, calls } = createTestAdminService({});
 
   const csv =
-    "profileType,prenom,nom,email,parentEmail,role\n" +
-    "PARENT,Claire,Durand,parent@example.com,,COACH\n";
+    "profileType,prenom,nom,email,parentEmail,role,club\n" +
+    "PARENT,Claire,Durand,parent@example.com,,COACH,Judo Club Nantes\n";
 
   const summary = await service.methods.importUsersCsv("admin@example.com", csv);
 
-  assert.equal(summary.success, false);
-  assert.match(summary.results[0].message, /Un profil PARENT ne peut pas être COACH/);
-  assert.equal(calls.inserted.length, 0);
+  assert.equal(summary.success, true, JSON.stringify(summary.results));
+  assert.equal(calls.inserted.length, 1);
+  assert.deepEqual(calls.coachClubs, [[calls.inserted[0].judoka.judokaId, ["NANTES"]]]);
+  assert.deepEqual(calls.clubAssignments, []);
 });
 
 test("importUsersCsv assigns an age category to a judoka created with an account email", async () => {
@@ -3535,7 +3544,7 @@ test("importUsersCsv assigns gender and year in category to a managed judoka wit
   assert.equal(calls.inserted[0].extras.annee_categorie, "2");
 });
 
-test("importUsersCsv updates an existing judoka's role and age category instead of failing the row", async () => {
+test("importUsersCsv updates an existing judoka's age category and coaches the row's club instead of failing the row", async () => {
   const { service, calls } = createTestAdminService({
     "judoka@example.com": {
       id_judoka: "CHILD1",
@@ -3549,17 +3558,17 @@ test("importUsersCsv updates an existing judoka's role and age category instead 
   });
 
   const csv =
-    "profileType,prenom,nom,email,parentEmail,role,ageCategory\n" +
-    "JUDOKA,Hugo,Durand,judoka@example.com,,COACH,Cadet\n";
+    "profileType,prenom,nom,email,parentEmail,role,ageCategory,club\n" +
+    "JUDOKA,Hugo,Durand,judoka@example.com,,COACH,Cadet,Judo Club Nantes\n";
 
   const summary = await service.methods.importUsersCsv("admin@example.com", csv);
 
   assert.equal(summary.success, true);
   assert.equal(summary.failed, 0);
   assert.equal(calls.inserted.length, 0);
-  assert.deepEqual(calls.updated, [
-    { idJudoka: "CHILD1", changes: { accessRole: "COACH", ageCategory: "Cadet" } }
-  ]);
+  // COACH-ROLE : le rôle vient de l'affectation au club, pas d'une écriture du rôle.
+  assert.deepEqual(calls.updated, [{ idJudoka: "CHILD1", changes: { ageCategory: "Cadet" } }]);
+  assert.deepEqual(calls.coachClubs, [["CHILD1", ["NANTES"]]]);
   assert.match(summary.results[0].message, /mis à jour/);
 });
 
@@ -3687,7 +3696,7 @@ test("importUsersCsv updates an existing managed judoka's age category when re-i
   assert.match(summary.results[0].message, /mis à jour/);
 });
 
-test("importUsersCsv updates an existing managed judoka's role when re-imported by name", async () => {
+test("importUsersCsv updates an existing managed judoka re-imported by name without changing their coach role", async () => {
   const { service, calls } = createTestAdminService(
     {},
     {},
@@ -3710,9 +3719,8 @@ test("importUsersCsv updates an existing managed judoka's role when re-imported 
   const summary = await service.methods.importUsersCsv("admin@example.com", csv);
 
   assert.equal(summary.success, true);
-  assert.deepEqual(calls.updated, [
-    { idJudoka: "CHILD2", changes: { accessRole: "NORMAL", ageCategory: "Cadet" } }
-  ]);
+  // COACH-ROLE : « NORMAL » dans l'import ne retire pas un coach ; seules ses affectations comptent.
+  assert.deepEqual(calls.updated, [{ idJudoka: "CHILD2", changes: { ageCategory: "Cadet" } }]);
   assert.match(summary.results[0].message, /mis à jour/);
 });
 
@@ -4116,4 +4124,35 @@ test("INSCR-2 : une compétition d'un judoka non réinscrit ne passe pas dans la
       }),
     /non réinscrit/
   );
+});
+
+test("COACH-ROLE : un parent qui coache voit ses enfants et les judokas de son club", async () => {
+  const parentCoach = {
+    id_judoka: "PAR1",
+    profile_type: "PARENT",
+    role: "COACH",
+    email: "parent@example.com"
+  };
+  const service = createTestUserContextService(
+    { "parent@example.com": parentCoach },
+    {
+      PAR1: parentCoach,
+      KID1: { id_judoka: "KID1", profile_type: "JUDOKA", role: "NORMAL", club_id: "REZE" },
+      JUDO1: { id_judoka: "JUDO1", profile_type: "JUDOKA", role: "NORMAL", club_id: "NANTES" },
+      OTHER: { id_judoka: "OTHER", profile_type: "JUDOKA", role: "NORMAL", club_id: "ANGERS" }
+    },
+    { PAR1: ["KID1"] },
+    { PAR1: ["NANTES"] }
+  );
+
+  const context = await service.getCurrentUserContext("parent@example.com");
+
+  assert.deepEqual(context.judokas.map((judoka) => judoka.id_judoka).sort(), [
+    "JUDO1",
+    "KID1",
+    "PAR1"
+  ]);
+  assert.equal(context.managedJudokaScope.includes("KID1"), true);
+  assert.equal(context.managedJudokaScope.includes("JUDO1"), true);
+  assert.equal(context.managedJudokaScope.includes("OTHER"), false);
 });

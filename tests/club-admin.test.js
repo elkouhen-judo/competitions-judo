@@ -292,9 +292,10 @@ test("CLUBADM-002 : l'admin du club ne voit et n'annule que les invitations de s
 test("CLUBADM-004 : l'admin du club nomme coach un judoka de son club, pour son club seulement", async () => {
   const { admin, store } = createServices();
   await admin.grantCoachRole("ca@example.com", "N1");
+  // COACH-ROLE : le rôle vient de l'affectation ; le service ne l'écrit plus.
   assert.deepEqual(
     store.calls.filter(([name]) => name === "update"),
-    [["update", "N1", { accessRole: "COACH" }]]
+    []
   );
   assert.deepEqual(
     store.calls.filter(([name]) => name === "replaceCoachClubs"),
@@ -306,7 +307,7 @@ test("CLUBADM-004 : l'admin du club nomme coach un judoka de son club, pour son 
 test("CLUBADM-004 : un coach d'un autre club inscrit chez nous coache en plus notre club", async () => {
   const { admin, store } = createServices();
   const result = await admin.grantCoachRole("ca@example.com", "D1");
-  assert.match(result.message, /votre club/);
+  assert.match(result.message, /Coach de Judo Club Nantes/);
   assert.deepEqual(
     store.calls.filter(([name]) => name === "update"),
     []
@@ -573,5 +574,20 @@ test("CLUBADM-009 : un admin de club ne retire ni le rôle coach ni le club d'un
   assert.deepEqual(
     store.calls.filter(([name]) => name === "setClubs"),
     [["setClubs", "G1", [], null]]
+  );
+});
+
+test("COACH-ROLE : l'admin du club affecte comme coach un parent d'un judoka de son club", async () => {
+  const { admin, store } = createServices();
+  await admin.grantCoachRole("ca@example.com", "P1");
+  assert.deepEqual(
+    store.calls.filter(([name]) => name === "replaceCoachClubs"),
+    [["replaceCoachClubs", "P1", ["NANTES"]]]
+  );
+  // Un parent sans enfant dans ses clubs reste hors de portée.
+  await assert.rejects(() => admin.grantCoachRole("ca@example.com", "P2"), /hors de vos clubs/);
+  await assert.rejects(
+    () => admin.grantCoachRole("ca@example.com", "N1", "REZE"),
+    /hors de vos clubs/
   );
 });

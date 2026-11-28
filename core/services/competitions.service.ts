@@ -171,7 +171,7 @@ export default function createCompetitionsService(
     return {
       competition: domainCompetition,
       combats: enriched,
-      isAdmin: domainUser.accessRole === "ADMIN",
+      isAdmin: domainUser.accessRole === "ADMIN" || domainUser.adminAccess === true,
       isCoach: domainUser.accessRole === "COACH",
       isParent: access.isManaged(),
       canManageCompetition: canEdit,
