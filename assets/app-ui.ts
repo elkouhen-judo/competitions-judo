@@ -28,6 +28,12 @@
     return element as TElement;
   }
 
+  // VOC-008 : « de » s'élide devant une voyelle (« d'Ali », « d'Émile », mais « de Léa »).
+  function withDe(name: unknown): string {
+    const text = String(name || "").trim();
+    return /^[aeiouyàâäéèêëîïôöùûüÿæœ]/i.test(text) ? `d'${text}` : `de ${text}`;
+  }
+
   function normalizeDisplayName(value: unknown) {
     const cleaned = String(value || "")
       .trim()
@@ -406,6 +412,7 @@
     createPaginationRefs,
     mountViewModel,
     normalizeDisplayName,
+    withDe,
     normalizeLastName,
     onChoiceKeydown,
     pluralize,

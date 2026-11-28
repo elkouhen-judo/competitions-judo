@@ -161,14 +161,14 @@
       if (mode === "coachJudoka") {
         return {
           filterPlaceholder: "Nom du judoka…",
-          profileButtonText: firstName ? `Fiche de ${firstName}` : "Voir la fiche",
+          profileButtonText: firstName ? `Fiche ${ui.withDe(firstName)}` : "Voir la fiche",
           showCompetitionsSection: Boolean(activeJudoka)
         };
       }
       if (mode === "family") {
         return {
           filterPlaceholder: "",
-          profileButtonText: firstName ? `Fiche de ${firstName}` : "Voir la fiche",
+          profileButtonText: firstName ? `Fiche ${ui.withDe(firstName)}` : "Voir la fiche",
           showCompetitionsSection: Boolean(activeJudoka)
         };
       }
@@ -481,7 +481,7 @@
       return {
         competitionId: String(pending.competitionId),
         question:
-          mode === "judoka" ? `Confirmez votre présence à ${name}` : `Confirmez la présence de ${firstName} à ${name}`,
+          mode === "judoka" ? `Confirmez votre présence à ${name}` : `Confirmez la présence ${ui.withDe(firstName)} à ${name}`,
         deadlineLabel: `${ui.formatDateLong(pending.competitionDate)} · réponse au plus tard le ${ui.formatDateLong(pending.convocation.responseDeadline)}.`
       };
     });
@@ -616,7 +616,7 @@
       const isSelf = getCurrentMode() === "judoka";
       const firstName = ui.normalizeDisplayName(cleanText(owner.firstName)) || getJudokaDisplayName(owner);
       return {
-        title: isSelf ? "Ma saison" : `La saison de ${firstName}`,
+        title: isSelf ? "Ma saison" : `La saison ${ui.withDe(firstName)}`,
         linkLabel: isSelf ? "Ma fiche" : "Sa fiche",
         hasCompetitions: past.length > 0,
         stats: [

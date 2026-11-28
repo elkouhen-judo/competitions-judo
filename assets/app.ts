@@ -31,10 +31,24 @@
     });
   }
 
+  const UPDATE_RELOAD_WINDOW_MS = 15000;
+
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) {
       return;
     }
+
+    // OFF-010 : une nouvelle version prend la main juste après l'ouverture (déploiement) : la page
+    // se recharge une fois pour l'utiliser. Plus tard, rien ne se recharge sous les doigts :
+    // la nouvelle version sert au prochain lancement. Le premier enregistrement ne recharge pas.
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    const openedAt = Date.now();
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || reloading || Date.now() - openedAt > UPDATE_RELOAD_WINDOW_MS) return;
+      reloading = true;
+      window.location.reload();
+    });
 
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("/service-worker.js").catch((error) => {

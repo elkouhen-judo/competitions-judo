@@ -459,6 +459,7 @@
           showClubCompetitionAvailableJudokasNextPage,
           setClubParticipantRanking,
           setClubParticipantPresence,
+          withDe: ui.withDe,
           showClubCompetitionStats,
           selectClubCompetitionDetailLevel,
           addAllClubAvailableJudokas,

@@ -274,7 +274,7 @@ test("coach judoka tab keeps an explicit judoka picker without preselection", ()
   assert.match(bundle, /Aucune compétition enregistrée pour ce judoka\./);
   assert.match(
     client,
-    /profileButtonText: firstName \? `Fiche de \$\{firstName\}` : "Voir la fiche"/
+    /profileButtonText: firstName \? `Fiche \$\{ui\.withDe\(firstName\)\}` : "Voir la fiche"/
   );
 });
 

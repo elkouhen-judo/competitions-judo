@@ -70,7 +70,7 @@
                 </div>
                 <!-- CLUBADM-008 : un judoka est inscrit directement dans un seul club ; une autre structure
                      (pôle espoir…) s'ajoute par une demande acceptée, et se retire ici. -->
-                <div v-if="changingClubUserId === managedUser.judokaId" class="admin-user-club-choice" role="group" :aria-label="'Clubs de ' + managedUser.fullName">
+                <div v-if="changingClubUserId === managedUser.judokaId" class="admin-user-club-choice" role="group" :aria-label="'Clubs ' + withDe(managedUser.fullName)">
                   <template v-if="isGlobalAdmin">
                     <label class="choice-label" :for="'userMainClub-' + managedUser.judokaId">Club</label>
                     <select :id="'userMainClub-' + managedUser.judokaId" class="pick-select" :disabled="isSubmitting" :value="userClubDraft.mainClubId" @change="setUserMainClubDraft($event.target.value)">

@@ -64,6 +64,7 @@ This specification does not define:
 - **VOC-005**: Menus and tabs use « Ma famille » and « Mon espace »; the five coach tabs use full labels (« Accueil », « Judokas », « Agenda », « Compétitions », « Statistiques »); filters are cleared with « Effacer les filtres »; rights are removed with « Retirer ».
 - **VOC-006**: An empty value is « Non renseigné(e) ». An address is « E-mail ». A participant without a place is « Non classé »; only the ranking buttons (competition screen and club competition) show « NC » to fit 375 px (their accessible name stays « Non classé »).
 - **VOC-007**: The interface addresses the user with « vous », uses « … » for ellipses and « » for quoted names, and agrees plurals instead of writing « (s) ».
+- **VOC-008**: « de » before a first name elides before a vowel: « Fiche d'Ali », « La saison d'Ali », « Confirmez la présence d'Ali », but « de Léa ».
 
 ## 3. Functional Requirements, Constraints & Guidelines
 
@@ -332,6 +333,7 @@ This specification does not define:
 - **OFF-007**: Offline mutations shall be stored as pending operations and synchronized when network access returns.
 - **OFF-008**: Pending offline operations shall be summarized in one global synchronization status until they are synchronized, rejected, cancelled, or corrected by the user.
 - **OFF-009**: If a pending offline operation is rejected during synchronization because permissions, validation rules, or source data changed, the global status and notification shall expose an actionable error instead of silently discarding the operation.
+- **OFF-010**: When a new version of the application takes over within the first seconds after opening (a deployment), the page reloads once to use it. Later, nothing reloads under the user's fingers: the new version is used at the next opening.
 
 ### 3.10 Coach dashboard rules
 

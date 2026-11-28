@@ -133,6 +133,8 @@ export interface KirokuUi {
     computedRefs?: ComputedRefMap
   ): void;
   normalizeDisplayName(value: unknown): string;
+  /** VOC-008 : « de Léa », « d'Ali ». */
+  withDe(name: unknown): string;
   normalizeLastName(value: unknown): string;
   pluralize(count: number, singular: string, plural?: string): string;
   showView(

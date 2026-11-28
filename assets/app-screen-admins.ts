@@ -234,6 +234,7 @@
           toggleUserClubDraft,
           setUserMainClubDraft,
           openUserClubChoice,
+          withDe: ui.withDe,
           addClubAdmin,
           removeClubAdmin,
           updateClubAdminEmail
@@ -587,7 +588,7 @@
       const isClubChange = Boolean(mainClubId) && mainClubId !== previousMainClubId;
       let question = `Retirer ${fullName} de ${removed.join(", ")} ?`;
       if (isClubChange) question = `Inscrire ${fullName} à ${getClubName(mainClubId)} ?`;
-      if (!isClubChange && !removed.length) question = `Enregistrer les clubs de ${fullName} ?`;
+      if (!isClubChange && !removed.length) question = `Enregistrer les clubs ${ui.withDe(fullName)} ?`;
       app.confirmAndRun({
         message: `${question}${warning}`,
         confirmLabel: "Enregistrer les clubs",
@@ -634,7 +635,7 @@
       app.confirmAndRun({
         // CLUBADM-004 : un admin de club ne retire que ses clubs au coach.
         message: clubsData.isGlobalAdmin
-          ? `Retirer le rôle coach de ${fullName} ? Ses clubs coachés lui seront retirés ; son profil et ses compétitions restent.`
+          ? `Retirer le rôle coach ${ui.withDe(fullName)} ? Ses clubs coachés lui seront retirés ; son profil et ses compétitions restent.`
           : `${fullName} ne coachera plus vos clubs. S'il coache un autre club, il le garde ; son profil et ses compétitions restent.`,
         confirmLabel: clubsData.isGlobalAdmin ? "Retirer le rôle coach" : "Retirer de vos clubs",
         method: "revokeCoachRole",

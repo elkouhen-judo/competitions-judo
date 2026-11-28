@@ -71,7 +71,7 @@
                   <span v-if="!clubCompetitionParticipantsLocked" class="row-tag participant-presence-tag" :class="p.presenceClass">{{ p.presenceLabel }}</span>
                   <svg class="row-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                 </button>
-                <div v-if="clubCompetitionParticipantsLocked && !clubCompetitionDetailEditing" class="choice-chips participant-ranking" role="radiogroup" :aria-label="'Classement de ' + p.judokaName">
+                <div v-if="clubCompetitionParticipantsLocked && !clubCompetitionDetailEditing" class="choice-chips participant-ranking" role="radiogroup" :aria-label="'Classement ' + withDe(p.judokaName)">
                   <button
                     v-for="option in clubRankingOptions"
                     :key="option.value"
@@ -85,7 +85,7 @@
                     {{ option.label }}
                   </button>
                 </div>
-                <div v-if="!clubCompetitionParticipantsLocked && !clubCompetitionDetailEditing" class="choice-chips participant-presence" role="radiogroup" :aria-label="'Présence de ' + p.judokaName">
+                <div v-if="!clubCompetitionParticipantsLocked && !clubCompetitionDetailEditing" class="choice-chips participant-presence" role="radiogroup" :aria-label="'Présence ' + withDe(p.judokaName)">
                   <button type="button" role="radio" :aria-checked="p.presence === 'PRESENT' ? 'true' : 'false'" :class="['choice-chip', 'choice-chip-compact', { 'choice-active': p.presence === 'PRESENT' }]" :disabled="isSubmitting" @click="setClubParticipantPresence(p.competitionId, 'PRESENT')">Présent</button>
                   <button type="button" role="radio" :aria-checked="p.presence === 'ABSENT' ? 'true' : 'false'" :class="['choice-chip', 'choice-chip-compact', { 'choice-active': p.presence === 'ABSENT' }]" :disabled="isSubmitting" @click="setClubParticipantPresence(p.competitionId, 'ABSENT')">Absent</button>
                 </div>
