@@ -17,6 +17,10 @@
         <!-- AGD : filtres appliqués dans le navigateur sur les événements à venir. -->
         <!-- AGD-013 : cocher plusieurs UV garde les séances qui les proposent toutes. -->
         <!-- AGD-021 : les filtres actifs en pastilles ; « Filtres » ouvre le panneau, replié au départ. -->
+        <!-- AGD-023 : recherche libre (ville, code postal, titre, organisateur), toujours visible. -->
+        <div v-if="hasEvents" class="list-search agenda-search">
+          <input type="search" id="ffjudoAgendaSearch" aria-label="Rechercher un événement" placeholder="Ville, code postal, tournoi, club…" autocomplete="off" v-model="filters.search">
+        </div>
         <div v-if="hasEvents" class="agenda-filter-bar">
           <span v-for="pill in activeFilterPills" :key="pill" class="agenda-filter-pill">{{ pill }}</span>
           <button id="ffjudoAgendaFiltersToggle" class="agenda-filter-toggle" type="button" :aria-expanded="filtersOpen ? 'true' : 'false'" aria-controls="ffjudoAgendaFilters" @click="toggleFfjudoAgendaFilters()">{{ filtersOpen ? "Masquer les filtres" : "Filtres" }}</button>

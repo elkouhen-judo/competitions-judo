@@ -392,6 +392,7 @@ test("agenda: lists upcoming events from today in Paris for a coach", async () =
       typeEvenement: "COMPETITION",
       lieu: "DOJO DU CROISSANT",
       ville: "NANTES",
+      codePostal: "44300",
       ligue: "Pays de la Loire",
       proprietaire: "Comité LOIRE ATLANTIQUE JUD",
       sourceUrl: "https://pays-de-la-loire-judo.ffjudo.com/evenement/tournoi/18",

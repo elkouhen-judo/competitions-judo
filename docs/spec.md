@@ -388,7 +388,7 @@ This specification does not define:
 - **AGD-004**: The agenda covers the national agenda of ffjudo.com and the events published by the Pays de la Loire, Bretagne and Nouvelle-Aquitaine ligue sites, which also relay other ligues' events.
 - **AGD-005**: An event seen on several sites is listed once.
 - **AGD-006**: Each card shows the date (or date range) with its weekday (AGD-017), title, town (or place), type, organiser with its ligue, the registration closing (AGD-014), and a « ffjudo.com » link opening the source page in a new tab. The date sits in a tile on the left (weekday above the day number); a range adds « → » and its end date (AGD-021).
-- **AGD-007**: The agenda filters by ligue, type and month, combined, in the browser. A committee belongs to the ligue of its department; national federation events belong to `National`; an unknown organiser belongs to `Autre`; an event without type is `Non renseigné`.
+- **AGD-007**: The agenda filters by free search (AGD-023), ligue, type and month, combined, in the browser. A committee belongs to the ligue of its department; national federation events belong to `National`; an unknown organiser belongs to `Autre`; an event without type is `Non renseigné`.
 - **AGD-008**: The heading shows « Mis à jour le dd/mm/yyyy à hh:mm » for the last successful synchronisation, or « Pas encore synchronisé ».
 - **AGD-009**: States: loading « Chargement de l'agenda… » ; no event « Aucun événement à venir. » (filters hidden) ; no match « Aucun événement pour ces filtres. » with « Effacer les filtres » ; failure « Impossible de charger l'agenda. » with « Réessayer » ; offline without a list loaded in the session « L'agenda n'est pas disponible hors connexion. ».
 - **AGD-010**: The agenda never stores or shows organisers' contact details (name, phone, e-mail) nor the FFJDA level code.
@@ -404,6 +404,7 @@ This specification does not define:
 - **AGD-020**: The prefilled age category is the one named by the title (Poussinet, Poussin, Benjamin, Minime, Cadet, Junior, Senior or Vétéran, masculine, feminine or plural), only when the title names exactly one. Otherwise the coach chooses it. Age codes such as `U15` are not read.
 - **AGD-021**: Under the title « Agenda FFJDA » and its last update, each active filter (ligue, type, month, UVs) shows as a pill next to a « Filtres » button. The button opens or folds the filter panel (UV1 to UV4, ligue, type, month, « Effacer les filtres »), folded when the agenda opens. The registration closing is a pill: yellow while open, muted once closed. « Créer la compétition » is the card's main button.
 - **AGD-022**: Titles, towns and organisers written in capitals are shown in normal case: small words (de, du, la…) in lower case, other words capitalised. Words already in mixed case stay as they are; acronyms with digits (CD56, UV2) and FFJDA, FFJ, UV, TEC, CD stay in capitals.
+- **AGD-023**: A search field « Rechercher un événement » sits above the filters and stays visible. Each typed word must be found in the event's title, town, place, organiser, ligue or postal code, ignoring case, accents, hyphens and apostrophes (« 44 » finds the events of Loire-Atlantique, « roche sur yon » finds « La Roche-sur-Yon »). It combines with the other filters, « Effacer les filtres » empties it, and it starts empty at each opening.
 
 ## 4. Acceptance Criteria
 

@@ -31,6 +31,8 @@
     month: string;
     /** AGD-013 : UV cochées, toutes exigées. */
     uvs: string[];
+    /** AGD-023 : recherche libre, chaque mot exigé. */
+    search: string;
   }
 
   interface AgendaViewState {
@@ -54,7 +56,7 @@
     canRetry: true,
     lastSyncAt: "",
     events: [],
-    filters: { ligue: "", type: "", month: "", uvs: [] },
+    filters: { ligue: "", type: "", month: "", uvs: [], search: "" },
     showUnlabeledGrades: false,
     filtersOpen: false
   };
@@ -195,6 +197,24 @@
     };
   }
 
+  // AGD-023 : texte de recherche sans majuscules ni accents.
+  function foldSearchText(value: unknown): string {
+    return String(value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  }
+
+  // AGD-023 : titre, ville, lieu, organisateur, ligue et code postal ; chaque mot doit s'y trouver.
+  function matchesSearch(event: FfjudoAgendaEvent, search: string): boolean {
+    const words = foldSearchText(search).split(/[\s,;]+/).filter(Boolean);
+    if (!words.length) return true;
+    const haystack = foldSearchText(
+      [event.titre, event.ville, event.lieu, event.proprietaire, event.ligue, event.codePostal].join(" ")
+    ).replace(/[-']/g, " ");
+    return words.every((word) => haystack.includes(word.replace(/[-']/g, " ")));
+  }
+
   function createKirokuFfjudoAgendaScreen(app: KirokuApp) {
     const { ui } = app;
     // L'état réactif existe dès la création : les valeurs calculées le lisent au montage.
@@ -206,7 +226,8 @@
     const matchesOtherFilters = (event: FfjudoAgendaEvent, filters: AgendaFilters) =>
       (!filters.ligue || ligueValue(event) === filters.ligue) &&
       (!filters.type || typeValue(event) === filters.type) &&
-      (!filters.month || event.dateDebut.slice(0, 7) === filters.month);
+      (!filters.month || event.dateDebut.slice(0, 7) === filters.month) &&
+      matchesSearch(event, filters.search);
     let mounted = false;
     let requestId = 0;
 
@@ -328,7 +349,7 @@
 
     function clearFfjudoAgendaFilters() {
       const current = ensureViewModel();
-      Object.assign(current.filters, { ligue: "", type: "", month: "", uvs: [] });
+      Object.assign(current.filters, { ligue: "", type: "", month: "", uvs: [], search: "" });
       current.showUnlabeledGrades = false;
     }
 

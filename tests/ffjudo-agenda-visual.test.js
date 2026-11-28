@@ -72,6 +72,7 @@ const EVENTS = [
     typeEvenement: "COMPETITION",
     lieu: "DOJO DU CROISSANT",
     ville: "NANTES",
+    codePostal: "44300",
     ligue: "Pays de la Loire",
     proprietaire: "Comité LOIRE ATLANTIQUE JUD",
     sourceUrl: "https://pays-de-la-loire-judo.ffjudo.com/evenement/tournoi-nantes/18",
@@ -87,6 +88,7 @@ const EVENTS = [
     typeEvenement: "STAGE",
     lieu: "Dojo départemental",
     ville: "VANNES",
+    codePostal: "56000",
     ligue: "Bretagne",
     proprietaire: "Comité MORBIHAN JUDO",
     sourceUrl: "https://judo-bretagne.ffjudo.com/evenement/stage-morbihan/7",
@@ -102,6 +104,7 @@ const EVENTS = [
     typeEvenement: "",
     lieu: "LA ROCHE-SUR-YON",
     ville: "",
+    codePostal: "",
     ligue: "National",
     proprietaire: "",
     sourceUrl: "https://www.ffjudo.com/evenement/championnat-de-france-individuel-1ere-division-2",
@@ -442,6 +445,48 @@ for (const [name, viewport] of VIEWPORTS) {
     assert.equal(saved.level, "Départemental");
     assert.equal(saved.clubId, "club-1");
     assert.deepEqual(saved.participantJudokaIds, ["j-ines"]);
+  });
+}
+
+for (const [name, viewport] of VIEWPORTS) {
+  test(`AGD-023 : la recherche libre trouve un département, une ville ou un tournoi sur ${name}`, async (t) => {
+    const { page } = await openAgenda(
+      t,
+      scenario([{ events: EVENTS, lastSyncAt: LAST_SYNC }]),
+      viewport
+    );
+    const cards = page.locator("#ffjudoAgendaView .agenda-card");
+    const search = page.getByRole("searchbox", { name: "Rechercher un événement" });
+    await expect(cards).toHaveCount(3);
+    // Un code postal trouve son département.
+    await search.fill("44");
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText("Tournoi Excellence");
+    await page.screenshot({
+      path: `output/playwright/agenda-after-${name}-05-recherche-44.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+    // Sans accents ni tirets, chaque mot exigé.
+    await search.fill("roche sur yon");
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText("Championnat de France");
+    await search.fill("stage vannes");
+    await expect(cards).toHaveCount(1);
+    await search.fill("départemental");
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText("Stage Technique");
+    // Combinée avec un filtre, puis effacée par « Effacer les filtres ».
+    await search.fill("nantes");
+    await page.locator("#ffjudoAgendaFiltersToggle").click();
+    await page.locator("#ffjudoAgendaLigue").selectOption("Bretagne");
+    await expect(cards).toHaveCount(0);
+    await expect(page.locator("#ffjudoAgendaView")).toContainText(
+      "Aucun événement pour ces filtres."
+    );
+    await page.getByRole("button", { name: "Effacer les filtres" }).first().click();
+    await expect(search).toHaveValue("");
+    await expect(cards).toHaveCount(3);
   });
 }
 

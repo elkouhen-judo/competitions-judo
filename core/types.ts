@@ -661,6 +661,8 @@ export interface FfjudoAgendaEvent {
   typeEvenement: string;
   lieu: string;
   ville: string;
+  /** AGD-023 : code postal de l'événement, cherché par la recherche libre ; vide si inconnu. */
+  codePostal: string;
   ligue: string;
   proprietaire: string;
   sourceUrl: string;

@@ -7740,3 +7740,15 @@
     padding: 0 var(--space-4);
   }
 }
+
+@layer utilities {
+  /* AGD-023 : la recherche s'aligne sur le titre et le bouton « Filtres ». */
+  #ffjudoAgendaView .agenda-search {
+    margin: 0 0 var(--space-3);
+    padding: 0;
+  }
+
+  #ffjudoAgendaView .agenda-search input {
+    margin: 0;
+  }
+}

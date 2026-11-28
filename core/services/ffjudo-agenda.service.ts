@@ -30,6 +30,8 @@ function toAgendaEvent(row: FfjudoEventRow): FfjudoAgendaEvent {
     typeEvenement: String(row.type_evenement || ""),
     lieu: String(row.lieu || ""),
     ville: String(row.ville || ""),
+    // AGD-023 : la recherche libre trouve un département par le code postal (« 44 »).
+    codePostal: String(row.code_postal || ""),
     ligue: String(row.ligue || ""),
     proprietaire: String(row.proprietaire || ""),
     sourceUrl: String(row.source_url || ""),
