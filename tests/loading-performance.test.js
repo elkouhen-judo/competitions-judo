@@ -668,14 +668,15 @@ test("INIT-1 / INIT-2 : getInitialData d'un coach tient en 3 étapes et ne charg
   // Les lectures indépendantes partent ensemble : bien moins d'étapes que de requêtes.
   assert.ok(scope.requests > scope.stages);
 
-  // Les clubs du coach sont filtrés par la requête.
+  // Une seule lecture de la table des clubs (courte) : les clubs du coach en sont filtrés.
   const clubReads = reads(list, "clubs");
   assert.equal(clubReads.length, 1);
-  assert.match(clubReads[0].query, /id_club=in\.\(NANTES,RENNES\)/);
   assert.deepEqual(
     result.clubs.map((club) => club.clubId),
     ["NANTES", "RENNES"]
   );
+  // CLUB-010 : la même lecture nomme les clubs des judokas visibles.
+  assert.ok(result.clubNames.some((club) => club.clubId === "NANTES"));
 
   // Le bilan V/D vient des résultats lus avec les compétitions : aucune lecture de combats.
   assert.deepEqual(reads(list, "combats"), []);
@@ -832,7 +833,12 @@ test("le périmètre de getInitialData suit le rôle : parent, judoka, admin", a
   );
   assert.deepEqual(parent.result.clubs, []);
   assert.ok(parent.scope.stages <= 3);
-  assert.deepEqual(reads(parent.requests, "clubs"), []);
+  // CLUB-010 : la famille reçoit les noms des clubs de ses judokas, pas les autres.
+  assert.equal(reads(parent.requests, "clubs").length, 1);
+  assert.deepEqual(
+    parent.result.clubNames.map((club) => club.clubId),
+    [...new Set(parent.result.judokas.flatMap((j) => j.clubIds))].sort()
+  );
   assert.deepEqual(reads(parent.requests, "club_competitions"), []);
 
   const solo = await measure(() => methods.getInitialData("solo@example.com"));

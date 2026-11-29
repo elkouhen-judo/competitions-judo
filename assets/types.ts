@@ -486,6 +486,8 @@ export interface KirokuAppState {
   clubCompetitions: Array<{ clubCompetitionId: string; name: string; competitionDate: string; clubId?: string; responseDeadline?: string }>;
   /** Clubs coachés par l'utilisateur connecté (vide si non coach). */
   clubs: Array<{ clubId: string; name: string }>;
+  /** CLUB-010 : noms des clubs de l'utilisateur et des judokas qu'il voit. */
+  clubNames: Array<{ clubId: string; name: string }>;
   /** Club choisi pour filtrer l'espace coach ("" = tous ses clubs). */
   selectedClubId: string;
   currentCompetition: CompetitionDetail["competition"] | null;

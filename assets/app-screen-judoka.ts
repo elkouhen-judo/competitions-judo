@@ -97,11 +97,23 @@
     );
 
     const profileTitle = window.Vue.computed(() => judokaProfile.value.profileTitle);
-    // V2 A : « Judo Club Nantes · Ceinture orange · Homme » sous le nom.
-    const profileSubtitle = window.Vue.computed(() => {
+    // CLUB-010 : le club principal d'abord, puis l'autre structure (pôle espoir…).
+    const profileClubNames = window.Vue.computed(() => {
       const judoka = state.currentJudokaProfile?.judoka;
-      const club = judoka ? state.clubs.find((candidate) => candidate.clubId === String(judoka.clubId || "")) : null;
-      return [club ? club.name : "", judokaProfile.value.profileSubtitle].filter(Boolean).join(" · ");
+      if (!judoka) return [];
+      const known = [...(state.clubNames || []), ...state.clubs];
+      const ids = [String(judoka.clubId || ""), ...(judoka.clubIds || []).map(String)].filter(Boolean);
+      return [...new Set(ids)]
+        .map((id) => known.find((club) => club.clubId === id)?.name || "")
+        .filter(Boolean);
+    });
+    // V2 A : « Judo Club Nantes · Ceinture orange · Homme » sous le nom.
+    const profileSubtitle = window.Vue.computed(() =>
+      [profileClubNames.value[0] || "", judokaProfile.value.profileSubtitle].filter(Boolean).join(" · ")
+    );
+    const otherClubsLabel = window.Vue.computed(() => {
+      const others = profileClubNames.value.slice(1);
+      return others.length ? `Aussi : ${others.join(", ")}` : "";
     });
     // UIX-044a : la ceinture du judoka, dessinée en haut de sa fiche.
     const heroBeltColors = window.Vue.computed(() => ui.getBeltColors(state.currentJudokaProfile?.judoka?.beltColor));
@@ -180,6 +192,8 @@
     );
     const isSubmitting = window.Vue.computed(() => state.isSubmitting);
     const canRequestMembership = window.Vue.computed(() => Boolean(judokaLocalState.membership?.canRequest));
+    // CLUB-010 : la famille sait pourquoi elle ne peut pas demander d'autre club.
+    const membershipReason = window.Vue.computed(() => judokaLocalState.membership?.reason || "");
     const membershipPending = window.Vue.computed(() => judokaLocalState.membership?.pending || null);
     const membershipRefused = window.Vue.computed(() => judokaLocalState.membership?.lastRefused || null);
     const membershipClubOptions = window.Vue.computed(() => judokaLocalState.membership?.clubOptions || []);
@@ -392,6 +406,8 @@
           lossShare,
           canEditJudokaInfo,
           canRequestMembership,
+          membershipReason,
+          otherClubsLabel,
           membershipPending,
           membershipRefused,
           membershipClubOptions,

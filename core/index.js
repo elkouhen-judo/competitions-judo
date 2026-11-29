@@ -367,14 +367,31 @@ async function loadInitialData(email, options = {}) {
   const loadedFrom = options.allSeasons ? "" : getCurrentSeasonBounds().start;
 
   // Un coach ne voit que les compétitions club et les clubs qu'il coache.
-  const [{ user, judokas }, competitionRows, oldestCompetitionDate, clubCompetitionRows, clubRows] =
-    await Promise.all([
-      userContextService.getDomainUserContext(email),
-      competitionsRepository.listInScopeWithResults({ ...scope, dateFrom: loadedFrom }),
-      loadedFrom ? competitionsRepository.getOldestDate(scope) : "",
-      coach ? clubCompetitionsRepository.listByClubIds(identity.coachClubIds, loadedFrom) : [],
-      coach ? clubsRepository.listByIds(identity.coachClubIds) : []
-    ]);
+  // CLUB-010 : la table des clubs, courte, est lue en parallèle pour nommer les clubs des judokas visibles.
+  const [
+    { user, judokas },
+    competitionRows,
+    oldestCompetitionDate,
+    clubCompetitionRows,
+    allClubRows
+  ] = await Promise.all([
+    userContextService.getDomainUserContext(email),
+    competitionsRepository.listInScopeWithResults({ ...scope, dateFrom: loadedFrom }),
+    loadedFrom ? competitionsRepository.getOldestDate(scope) : "",
+    coach ? clubCompetitionsRepository.listByClubIds(identity.coachClubIds, loadedFrom) : [],
+    clubsRepository.listAll()
+  ]);
+  const coachClubIds = coach ? (identity.coachClubIds || []).map(String) : [];
+  const clubRows = allClubRows.filter((club) => coachClubIds.includes(String(club.id_club)));
+  const visibleJudokas = admin || coach || parent ? judokas : [];
+  const shownClubIds = new Set(
+    [user, ...visibleJudokas]
+      .flatMap((judoka) => [judoka.club_id, ...(judoka.club_ids || [])])
+      .map(String)
+  );
+  const clubNames = allClubRows
+    .filter((club) => shownClubIds.has(String(club.id_club)))
+    .map((club) => ({ clubId: club.id_club, name: club.nom }));
 
   return {
     user: toCanonicalJudoka(user),
@@ -387,7 +404,9 @@ async function loadInitialData(email, options = {}) {
     adminClubIds: identity.adminClubIds || [],
     // ROL-007 : un parent qui coache distingue ses enfants des judokas de ses clubs.
     childJudokaIds: parent ? identity.childJudokaIds || [] : [],
-    judokas: admin || coach || parent ? judokas.map(toCanonicalJudoka) : [],
+    // CLUB-010 : noms des clubs de l'utilisateur et des judokas qu'il voit, pour la fiche.
+    clubNames,
+    judokas: visibleJudokas.map(toCanonicalJudoka),
     loadedFrom,
     oldestCompetitionDate
   };

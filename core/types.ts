@@ -495,6 +495,8 @@ export interface InitialData {
   }[];
   /** Clubs coachés par l'utilisateur (vide si l'utilisateur n'est pas coach). */
   clubs?: Club[];
+  /** CLUB-010 : noms des clubs de l'utilisateur et des judokas qu'il voit. */
+  clubNames?: Club[];
   /** CLUBADM-001 : clubs administrés par l'utilisateur. */
   adminClubIds?: string[];
   /** ROL-007 : enfants rattachés d'un parent (vide sinon), distincts des judokas de ses clubs. */

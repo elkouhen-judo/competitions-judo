@@ -6176,6 +6176,15 @@
     font-size: var(--font-size-md);
   }
 
+  /* CLUB-010 : la demande d'un autre club, ou sa raison, sous les clubs, alignée sur le texte. */
+  .profile-identity-copy .field-hint {
+    font-size: var(--font-size-sm);
+  }
+
+  #judokaRequestClub {
+    padding-inline: 0;
+  }
+
   .profile-facts {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

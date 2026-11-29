@@ -34,6 +34,7 @@ function createInitialState(): KirokuAppState {
     competitions: [],
     clubCompetitions: [],
     clubs: [],
+    clubNames: [],
     combatRecords: {},
     selectedClubId: "",
     currentCompetition: null,
@@ -1199,6 +1200,7 @@ function createInitialState(): KirokuAppState {
       state.loadedSeasonStartYears = [];
       state.clubCompetitions = Array.isArray(data.clubCompetitions) ? data.clubCompetitions : [];
       state.clubs = Array.isArray(data.clubs) ? data.clubs : [];
+      state.clubNames = Array.isArray(data.clubNames) ? data.clubNames : [];
       if (!state.selectedClubId) {
         state.selectedClubId = readRememberedClubId();
       }
@@ -1333,6 +1335,7 @@ function createInitialState(): KirokuAppState {
           combatRecords: pickCombatRecords(competitions),
           clubCompetitions: state.clubCompetitions.filter((cc) => isLoadedAtOpening(cc.competitionDate)),
           clubs: state.clubs,
+          clubNames: state.clubNames,
           judokas: state.judokas,
           loadedFrom: state.loadedFrom,
           oldestCompetitionDate: state.oldestCompetitionDate

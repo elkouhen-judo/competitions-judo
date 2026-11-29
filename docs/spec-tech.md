@@ -141,6 +141,7 @@ This specification does not redefine product behavior already described in `docs
 - **PERF-002**: Independent reads of one RPC shall be sent in parallel.
 - **PERF-003**: Every list read shall carry a stable `order`, an explicit `limit` and `Prefer: count=exact`; when the announced total is not reached, the remaining pages are read, and an incomplete list raises an error.
 - **PERF-004**: A coach scope shall be filtered by club (`judokas.club_ids=ov.{…}` filter or join), never by a list of judoka ids in the URL; id lists are sent in batches of 100, in parallel.
+- **PERF-010**: `getInitialData` reads the `clubs` table once, in parallel with the other reads. It returns `clubs` (the clubs coached by the user) and `clubNames` (the clubs of the user and of the judokas in scope, CLUB-010).
 - **PERF-005**: `getInitialData` shall load the current season and upcoming competitions, with each competition's combat results embedded (`combats(resultat)`); `getSeasonCompetitions` loads one past season on demand.
 - **PERF-006**: Combats shall be read with their points in one request (`combat_scores(*)`); combat points are written in one insert.
 - **PERF-007**: A write RPC shall return the saved element (`competition`, `combat`, `clubCompetition`, `competitions`); the browser updates its state and cache. `getInitialData` is only called at opening, when back online and after a CSV import.

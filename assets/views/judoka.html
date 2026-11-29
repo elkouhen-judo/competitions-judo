@@ -6,14 +6,12 @@
         <div class="page-title">
           <h2>Fiche judoka</h2>
         </div>
-        <details v-if="canEditJudokaInfo || canRequestMembership" class="page-menu">
+        <details v-if="canEditJudokaInfo" class="page-menu">
           <summary class="icon-button" aria-label="Actions sur la fiche" title="Actions">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
           </summary>
           <div class="page-menu-list" role="menu">
             <button v-if="canEditJudokaInfo" type="button" role="menuitem" @click="startProfileEdit()">Modifier le profil sportif</button>
-            <!-- CLUBADM-008 : la famille demande une deuxième structure ; un admin de cette structure décide. -->
-            <button v-if="canRequestMembership" type="button" role="menuitem" @click="startMembershipRequest()">Demander un autre club</button>
           </div>
         </details>
       </div>
@@ -37,6 +35,10 @@
             <div class="profile-identity-copy">
               <h3 id="judokaProfileTitle">{{ profileTitle }}</h3>
               <p v-if="profileSubtitle" id="judokaProfileSubtitle">{{ profileSubtitle }}</p>
+              <!-- CLUB-010 : l'autre structure, puis la demande d'un autre club ou pourquoi elle est impossible. -->
+              <p v-if="otherClubsLabel" id="judokaOtherClubs">{{ otherClubsLabel }}</p>
+              <button v-if="canRequestMembership && !membershipChoosing" id="judokaRequestClub" class="button-link" type="button" @click="startMembershipRequest()">Demander un autre club</button>
+              <p v-else-if="membershipReason" id="judokaMembershipReason" class="field-hint">{{ membershipReason }}</p>
               <span v-if="heroUnregistered" id="judokaHeroUnregistered" class="result-badge badge-unregistered">{{ heroUnregistered }}</span>
             </div>
           </div>

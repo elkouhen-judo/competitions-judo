@@ -548,8 +548,8 @@ for (const [name, viewport] of [
     const page = await openAs(t, fixture, viewport);
     await page.locator("#homeProfileLink").click();
     await page.locator("#judokaView").waitFor({ state: "visible" });
-    await page.locator("#judokaView .page-menu summary").click();
-    await page.getByRole("menuitem", { name: "Demander un autre club" }).click();
+    // CLUB-010 : la demande est un lien sous les clubs, plus une entrée du menu « … ».
+    await page.locator("#judokaRequestClub").click();
     const choice = page.locator("#judokaMembershipChoice");
     await expect(choice).toBeVisible();
     await expect(choice.getByRole("button", { name: "Envoyer la demande" })).toBeDisabled();
@@ -571,10 +571,8 @@ for (const [name, viewport] of [
       fullPage: true,
       animations: "disabled"
     });
-    // En attente : le menu ne propose plus de nouvelle demande.
-    await page.locator("#judokaView .page-menu summary").click();
-    await expect(page.getByRole("menuitem", { name: "Demander un autre club" })).toHaveCount(0);
-    await page.locator("#judokaView .page-menu summary").click();
+    // En attente : plus de nouvelle demande proposée.
+    await expect(page.locator("#judokaRequestClub")).toHaveCount(0);
     await status.getByRole("button", { name: "Annuler la demande" }).click();
     await expect(status).toBeHidden();
     const overflow = await page.evaluate(
@@ -582,6 +580,105 @@ for (const [name, viewport] of [
     );
     assert.ok(overflow <= 0, `débordement horizontal de ${overflow}px`);
   });
+}
+
+// CLUB-010 : la fiche montre le club principal, l'autre structure, et pourquoi une demande est impossible.
+const POLE = { clubId: "club-pole", name: "Pôle espoir - Pays de la Loire" };
+
+function clubsFixture(clubIds, membership) {
+  const self = { ...hugo, accountEmail: "hugo@example.com", clubId: clubIds[0] || "", clubIds };
+  return {
+    user: self,
+    competitions: hugoCompetitions(),
+    combatRecords: hugoRecords,
+    clubCompetitions: [],
+    clubNames: [CLUB, POLE],
+    judokas: [self],
+    rpc: (request) =>
+      request.method === "getMembershipRequestState"
+        ? {
+            isFamily: true,
+            clubOptions: [POLE],
+            pending: null,
+            lastRefused: null,
+            ...membership
+          }
+        : undefined
+  };
+}
+
+const clubCases = [
+  [
+    "deux-clubs",
+    [CLUB.clubId, POLE.clubId],
+    { canRequest: false, reason: "Ce judoka a déjà deux structures." }
+  ],
+  ["un-club", [CLUB.clubId], { canRequest: true, reason: "" }],
+  [
+    "sans-club",
+    [],
+    {
+      canRequest: false,
+      reason: "Un judoka sans club est d'abord inscrit par un admin de son club."
+    }
+  ]
+];
+
+for (const [name, viewport] of [
+  ["mobile", { width: 375, height: 812 }],
+  ["desktop", { width: 1440, height: 900 }]
+]) {
+  for (const [caseName, clubIds, membership] of clubCases) {
+    test(`CLUB-010 : clubs de la fiche (${caseName}) sur ${name}`, async (t) => {
+      const page = await openAs(t, clubsFixture(clubIds, membership), viewport);
+      await page.locator("#homeProfileLink").click();
+      await page.locator("#judokaView").waitFor({ state: "visible" });
+      await page.waitForTimeout(300);
+      if (ASSERT) {
+        const subtitle = page.locator("#judokaProfileSubtitle");
+        const others = page.locator("#judokaOtherClubs");
+        const request = page.locator("#judokaRequestClub");
+        const reason = page.locator("#judokaMembershipReason");
+        // L'action n'est plus dans le menu « … ».
+        await expect(page.getByRole("menuitem", { name: "Demander un autre club" })).toHaveCount(0);
+        if (caseName === "deux-clubs") {
+          await expect(subtitle).toHaveText(/^Judo Club Nantes · /);
+          await expect(others).toHaveText("Aussi : Pôle espoir - Pays de la Loire");
+          await expect(reason).toHaveText("Ce judoka a déjà deux structures.");
+          await expect(request).toHaveCount(0);
+        } else if (caseName === "un-club") {
+          await expect(subtitle).toHaveText(/^Judo Club Nantes · /);
+          await expect(others).toHaveCount(0);
+          await expect(reason).toHaveCount(0);
+          await page.screenshot({
+            path: `output/playwright/fiche-clubs-${SHOT}-${name}-un-club-lien.png`,
+            fullPage: true,
+            animations: "disabled"
+          });
+          await request.click();
+          await expect(page.locator("#judokaMembershipChoice")).toBeVisible();
+          // Le choix ouvert, le lien disparaît.
+          await expect(request).toHaveCount(0);
+        } else {
+          await expect(subtitle).not.toContainText("Judo Club Nantes");
+          await expect(others).toHaveCount(0);
+          await expect(reason).toHaveText(
+            "Un judoka sans club est d'abord inscrit par un admin de son club."
+          );
+          await expect(request).toHaveCount(0);
+        }
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth
+        );
+        assert.ok(overflow <= 0, `débordement horizontal de ${overflow}px`);
+      }
+      await page.screenshot({
+        path: `output/playwright/fiche-clubs-${SHOT}-${name}-${caseName}.png`,
+        fullPage: true,
+        animations: "disabled"
+      });
+    });
+  }
 }
 
 test("V2 A : aucune fenêtre native du navigateur", () => {
