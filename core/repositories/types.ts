@@ -36,6 +36,15 @@ export interface SupabaseRestDeps {
   ) => Promise<T>;
 }
 
+/** NOTIF : un appareil abonné au Web Push, rattaché au compte qui l'a activé. */
+export interface PushSubscriptionRow {
+  endpoint: string;
+  id_judoka: string;
+  p256dh: string;
+  auth: string;
+  last_success_at?: string | null;
+}
+
 export interface JudokaRow {
   id_judoka: string;
   email: string;

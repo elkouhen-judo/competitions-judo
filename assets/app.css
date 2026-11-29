@@ -3762,6 +3762,23 @@ button:focus-visible,
   margin: 0;
 }
 
+/* NOTIF-001 : lien d'activation discret, cible tactile complète. */
+
+.convocation-push-hint {
+  align-self: flex-start;
+  width: auto;
+  justify-content: flex-start;
+  min-height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  text-align: left;
+}
+
 .ranking-status-muted,
   .row-tag-muted {
   background: var(--soft);

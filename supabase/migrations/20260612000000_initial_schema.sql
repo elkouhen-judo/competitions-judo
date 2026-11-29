@@ -990,3 +990,32 @@ with check (true);
 
 revoke all on table public.club_membership_requests from anon, authenticated;
 grant select, insert, update, delete on table public.club_membership_requests to service_role;
+
+-- NOTIF : abonnements Web Push, un par appareil (endpoint), rattachés au compte qui l'a activé.
+-- Un appareil réabonné par un autre compte passe à ce compte (upsert sur endpoint).
+create table if not exists public.push_subscriptions (
+  endpoint text primary key,
+  id_judoka text not null,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now(),
+  last_success_at timestamptz,
+  constraint push_subscriptions_id_judoka_fkey
+    foreign key (id_judoka) references public.judokas (id_judoka)
+    on update cascade on delete cascade
+);
+
+create index if not exists push_subscriptions_id_judoka_idx on public.push_subscriptions (id_judoka);
+
+alter table public.push_subscriptions enable row level security;
+
+drop policy if exists "Service role access on push_subscriptions" on public.push_subscriptions;
+create policy "Service role access on push_subscriptions"
+on public.push_subscriptions
+for all
+to service_role
+using (true)
+with check (true);
+
+revoke all on table public.push_subscriptions from anon, authenticated;
+grant select, insert, update, delete on table public.push_subscriptions to service_role;

@@ -3,8 +3,10 @@ const {
   getSupabaseJwtSecret,
   getMcpJwtSecret,
   getMcpTokenTtlSeconds,
-  getCronSecret
+  getCronSecret,
+  getVapidConfig
 } = require("./config/env.js");
+const webPush = require("web-push");
 const { createSupabaseClient } = require("./infra/supabase-client.js");
 const { createSupabaseRest } = require("./infra/supabase-rest.js");
 const { memoizeInRequest } = require("./infra/request-scope.js");
@@ -45,6 +47,16 @@ const createInvitationsRepository =
 const createParentLinksRepository =
   /** @type {typeof import("./repositories/parent-links.repository").default} */ (
     /** @type {unknown} */ (require("../core-dist/repositories/parent-links.repository.js").default)
+  );
+const createPushSubscriptionsRepository =
+  /** @type {typeof import("./repositories/push-subscriptions.repository").default} */ (
+    /** @type {unknown} */ (
+      require("../core-dist/repositories/push-subscriptions.repository.js").default
+    )
+  );
+const createPushNotificationsService =
+  /** @type {typeof import("./services/push-notifications.service").default} */ (
+    /** @type {unknown} */ (require("../core-dist/services/push-notifications.service.js").default)
   );
 const createClubsRepository =
   /** @type {typeof import("./repositories/clubs.repository").default} */ (
@@ -160,6 +172,7 @@ const combatsRepository = createCombatsRepository(repositoryDeps);
 const combatScoresRepository = createCombatScoresRepository(repositoryDeps);
 const invitationsRepository = createInvitationsRepository(repositoryDeps);
 const parentLinksRepository = createParentLinksRepository(repositoryDeps);
+const pushSubscriptionsRepository = createPushSubscriptionsRepository(repositoryDeps);
 const clubsRepository = createClubsRepository(repositoryDeps);
 const ffjudoEventsRepository = createFfjudoEventsRepository(repositoryDeps);
 
@@ -212,6 +225,25 @@ const adminService = createAdminService({
   normalizeEmail: text.normalizeEmail
 });
 
+// NOTIF : Web Push des convocations ; sans clés VAPID, aucun envoi.
+const vapidConfig = getVapidConfig();
+const pushNotificationsService = createPushNotificationsService({
+  pushSubscriptionsRepository,
+  parentLinksRepository,
+  userContextService,
+  sendWebPush: vapidConfig
+    ? async (subscription, payload) => {
+        await webPush.sendNotification(subscription, JSON.stringify(payload), {
+          vapidDetails: vapidConfig,
+          TTL: 86400,
+          urgency: "high",
+          timeout: 3000
+        });
+      }
+    : null,
+  today: () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date())
+});
+
 const clubCompetitionsService = createClubCompetitionsService({
   clubCompetitionsRepository,
   competitionsRepository,
@@ -222,7 +254,8 @@ const clubCompetitionsService = createClubCompetitionsService({
   buildClubCompetitionId: ids.buildCompetitionId,
   buildCompetitionId: ids.buildCompetitionId,
   createClubCompetition,
-  createCompetition
+  createCompetition,
+  notifyConvocations: pushNotificationsService.notifyConvocations
 });
 
 const coachDashboardService = createCoachDashboardService({
@@ -457,7 +490,8 @@ const methods = {
   ...competitionsService.methods,
   ...combatsService.methods,
   ...coachDashboardService.methods,
-  ...ffjudoAgendaService.methods
+  ...ffjudoAgendaService.methods,
+  ...pushNotificationsService.methods
 };
 
 const mcpServerService = createMcpServerService({

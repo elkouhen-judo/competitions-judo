@@ -21,6 +21,8 @@ export interface RuntimeConfig {
   appUrl?: string;
   supabaseUrl?: string;
   supabaseAnonKey?: string;
+  /** NOTIF : clé publique Web Push ; vide = notifications indisponibles. */
+  vapidPublicKey?: string;
 }
 
 export interface SessionLike {
@@ -560,8 +562,34 @@ export interface LocalDataApi {
   addSeason(season: SeasonCompetitions): void;
 }
 
+/** NOTIF : état des notifications push sur cet appareil. */
+export type PushState = "unavailable" | "needs-install" | "denied" | "off" | "on";
+
+/** NOTIF : appel RPC promis, limité aux méthodes d'abonnement. */
+export type PushRpc = <M extends "subscribePush" | "unsubscribePush">(
+  method: M,
+  args: RpcClientArgs<M>
+) => Promise<unknown>;
+
+export interface PushApi {
+  getPushState(vapidPublicKey: string): Promise<PushState>;
+  enablePush(vapidPublicKey: string, rpc: PushRpc): Promise<PushState>;
+  disablePush(rpc: PushRpc): Promise<void>;
+  attachPush(rpc: PushRpc): Promise<void>;
+}
+
+/** NOTIF : état réactif et actions des notifications, partagés par l'en-tête et les écrans. */
+export interface PushController {
+  status: { state: PushState };
+  refresh(): Promise<void>;
+  /** NOTIF-001 : à appeler depuis un geste de l'utilisateur. */
+  enable(): Promise<void>;
+  disable(): Promise<void>;
+}
+
 export interface KirokuApp {
   applyInitialData(data: InitialData): void;
+  push: PushController;
   local: LocalDataApi;
   auth: AuthApi;
   cancelPendingOperation(operationId: string): void;

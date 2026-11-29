@@ -56,6 +56,8 @@
               </div>
               <p v-else-if="competitionConvocation.closedLabel" class="field-hint">{{ competitionConvocation.closedLabel }}</p>
             </div>
+            <!-- NOTIF-001 : tant que l'appareil n'est pas abonné, la famille peut demander à être prévenue. -->
+            <button v-if="showPushHint" id="competitionPushHint" type="button" class="convocation-push-hint" @click="enablePushFromConvocation()">Être prévenu des prochaines convocations</button>
           </div>
         </div>
 

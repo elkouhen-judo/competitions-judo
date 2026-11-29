@@ -563,6 +563,13 @@ export interface McpRegisteredClientClaims {
  * method name dispatched by `body.method` in `api/rpc.js`.
  */
 export interface RpcMethods {
+  /** NOTIF : abonne l'appareil courant aux notifications du compte connecté. */
+  subscribePush: (
+    email: string,
+    subscription: { endpoint: string; keys: { p256dh: string; auth: string } }
+  ) => Promise<{ success: true }>;
+  /** NOTIF : désabonne un appareil (déconnexion ou désactivation). */
+  unsubscribePush: (email: string, input: { endpoint: string }) => Promise<{ success: true }>;
   /** Charge le contexte de l'utilisateur courant, ses compétitions et celles du club. */
   getInitialData: (email: string) => Promise<InitialData>;
   /** PAGE-2 : compétitions d'une saison passée (année de début de saison). */

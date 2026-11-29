@@ -10,6 +10,7 @@ import type { ClubCompetitionRow, CompetitionRow, JudokaRow } from "../repositor
 import { countCombatResults } from "../domain/competition-results";
 import type { RpcMethods } from "../types";
 import type { UserContextService } from "./user-context.service";
+import type { ConvocationNotificationInput } from "./push-notifications.service";
 
 type ClubCompetitionMethods = Pick<
   RpcMethods,
@@ -32,6 +33,8 @@ export interface ClubCompetitionsServiceDeps {
   createClubCompetition: typeof createClubCompetition;
   createCompetition: typeof createCompetition;
   getCurrentDate?: () => string;
+  /** NOTIF : prévient les familles des judokas nouvellement inscrits ; n'échoue jamais l'enregistrement. */
+  notifyConvocations?: (input: ConvocationNotificationInput) => Promise<void>;
 }
 
 export interface ClubCompetitionsService {
@@ -52,7 +55,8 @@ export default function createClubCompetitionsService(
     buildCompetitionId,
     createClubCompetition,
     createCompetition,
-    getCurrentDate = () => new Date().toISOString().slice(0, 10)
+    getCurrentDate = () => new Date().toISOString().slice(0, 10),
+    notifyConvocations
   } = deps;
 
   function assertCanManage(domainUser: ReturnType<typeof toCanonicalJudoka>): void {
@@ -152,11 +156,12 @@ export default function createClubCompetitionsService(
     if (!isEditing && !event.participantJudokaIds.length) {
       throw new Error("Au moins un judoka doit être sélectionné.");
     }
+    let participantRows: JudokaRow[] = [];
     const allParticipantJudokaIds = [
       ...new Set([...existing.map((row) => String(row.id_judoka)), ...event.participantJudokaIds.map(String)])
     ];
     if (allParticipantJudokaIds.length) {
-      const participantRows = await assertParticipantIdsExist(allParticipantJudokaIds);
+      participantRows = await assertParticipantIdsExist(allParticipantJudokaIds);
       const newParticipantRows = participantRows.filter((row) => !existingJudokaIds.has(String(row.id_judoka)));
       assertParticipantsInClub(newParticipantRows, clubId);
       assertParticipantsRegistered(newParticipantRows, event.competitionDate);
@@ -190,6 +195,27 @@ export default function createClubCompetitionsService(
           idCompetition: buildCompetitionId()
         }))
     );
+    if (notifyConvocations && created.length) {
+      const judokasById = new Map(participantRows.map((row) => [String(row.id_judoka), row]));
+      try {
+        await notifyConvocations({
+          competitionName: event.name,
+          competitionDate: event.competitionDate,
+          responseDeadline: event.responseDeadline || "",
+          participations: created.map((row) => {
+            const judoka = judokasById.get(String(row.id_judoka));
+            return {
+              competitionId: String(row.id_competition),
+              judokaId: String(row.id_judoka),
+              firstName: String(judoka?.prenom || ""),
+              hasAccount: Boolean(judoka?.email)
+            };
+          })
+        });
+      } catch (error) {
+        console.warn("[notif] Convocations non envoyées.", (error as Error).message);
+      }
+    }
     const convocation = {
       lieu: event.place,
       date_limite_reponse: event.responseDeadline || null,

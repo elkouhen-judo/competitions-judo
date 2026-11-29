@@ -52,7 +52,7 @@ Primary usage loop:
 What Ayumi is not:
 - A club administration tool (memberships, dues, training attendance).
 - A social network or video analysis tool.
-- A messaging system: the competition convocation is read and answered inside the app only.
+- A messaging system: the competition convocation is read and answered inside the app; the only message sent outside it is the push notification announcing a new convocation (NOTIF-*).
 
 ## Implementation Decisions
 
@@ -62,6 +62,7 @@ What Ayumi is not:
 - Business data is reachable only through a privileged server-side role; public and authenticated client-side roles have no direct table access, and server secrets never reach the browser.
 - Season statistics are computed on a fixed September-to-August window, not the calendar year.
 - The app installs as a PWA: a root-scoped service worker caches the app shell while keeping business RPC calls network-only, and calls fail explicitly (rather than silently) when offline or on a slow connection.
+- Families opt in, device by device, to a standard Web Push notification when a coach enters their judoka in a club competition, on iPhone (app added to the home screen) and Android; no third-party push service is involved.
 
 ## Testing Decisions
 
@@ -78,7 +79,7 @@ What Ayumi is not:
 - Actual weigh-in fields (measured weight, weigh-in time). The place of a club competition is in scope (CONV-001).
 - Scoreboard clock, golden score and penalty reasons as structured fields (they may be written in the combat notes). The official score, shidos and point timeline are recorded, folded under the combat detail.
 - Coach objectives per competition.
-- Reminders or messages sent to families outside the app (e-mail, push, SMS).
+- Reminders or messages sent to families outside the app by e-mail or SMS, push reminders before a response deadline, and push notifications for anything other than a new convocation.
 - Storing judoka birth years (a deliberate privacy decision).
 - Password-based and magic-link authentication.
 

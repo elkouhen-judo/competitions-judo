@@ -4138,3 +4138,141 @@ test("COACH-ROLE : un parent qui coache voit ses enfants et les judokas de son c
   assert.equal(context.managedJudokaScope.includes("JUDO1"), true);
   assert.equal(context.managedJudokaScope.includes("OTHER"), false);
 });
+
+// NOTIF : saveClubCompetition prévient les familles des seules nouvelles inscriptions.
+function createNotifyingClubCompetitionsService({ existing = [], notifyConvocations }) {
+  let counter = 0;
+  return createClubCompetitionsService({
+    clubCompetitionsRepository: {
+      insert: async () => {},
+      update: async () => {},
+      getById: async () => ({ id_club_competition: "CLUB1", club_id: "NANTES" })
+    },
+    competitionsRepository: {
+      listByClubCompetition: async () => existing,
+      updateClubCompetitionFields: async () => {},
+      insertMany: async (rows) =>
+        rows.map(({ competition, idCompetition }) => ({
+          id_competition: idCompetition,
+          id_judoka: competition.ownerJudokaId,
+          club_competition_id: competition.clubCompetitionId,
+          nom: competition.name,
+          date: competition.competitionDate
+        }))
+    },
+    judokasRepository: {
+      listByIds: async (ids) =>
+        ids.map((id) => ({
+          id_judoka: id,
+          email: id === "J1" ? "j1@example.com" : "",
+          prenom: `Prénom${id}`,
+          nom: "TEST",
+          categorie_age: "Minime",
+          club_id: "NANTES",
+          saison_inscription: 2026
+        }))
+    },
+    userContextService: {
+      getDomainUserContext: async () => ({
+        user: { id_judoka: "COACH1", profile_type: "JUDOKA", role: "COACH" },
+        domainUser: toCanonicalJudoka({
+          id_judoka: "COACH1",
+          profile_type: "JUDOKA",
+          role: "COACH"
+        }),
+        managedJudokaScope: createManagedJudokaScope([]),
+        coachClubIds: ["NANTES"]
+      })
+    },
+    canManageClubCompetition: permissions.canManageClubCompetition,
+    buildClubCompetitionId: () => "CLUB1",
+    buildCompetitionId: () => `COMP${(counter += 1)}`,
+    createClubCompetition,
+    createCompetition,
+    notifyConvocations
+  });
+}
+
+const NOTIFIED_COMPETITION = {
+  name: "Tournoi Nantes",
+  competitionDate: "2026-12-12",
+  ageCategory: "Minime",
+  level: "Régional",
+  responseDeadline: "2026-12-10"
+};
+
+test("NOTIF : créer une compétition club prévient les familles des judokas inscrits", async () => {
+  const notified = [];
+  const service = createNotifyingClubCompetitionsService({
+    notifyConvocations: async (input) => notified.push(input)
+  });
+  await service.methods.saveClubCompetition("coach@example.com", {
+    ...NOTIFIED_COMPETITION,
+    participantJudokaIds: ["J1", "J2"]
+  });
+  assert.deepEqual(notified, [
+    {
+      competitionName: "Tournoi Nantes",
+      competitionDate: "2026-12-12",
+      responseDeadline: "2026-12-10",
+      participations: [
+        { competitionId: "COMP1", judokaId: "J1", firstName: "PrénomJ1", hasAccount: true },
+        { competitionId: "COMP2", judokaId: "J2", firstName: "PrénomJ2", hasAccount: false }
+      ]
+    }
+  ]);
+});
+
+const EXISTING_PARTICIPATION = {
+  id_competition: "COMP_OLD",
+  id_judoka: "J1",
+  club_competition_id: "CLUB1",
+  nom: "Tournoi Nantes",
+  date: "2026-12-12",
+  categorie_age: "Minime"
+};
+
+test("NOTIF : modifier le lieu sans ajouter de judoka ne prévient personne", async () => {
+  const notified = [];
+  const service = createNotifyingClubCompetitionsService({
+    existing: [EXISTING_PARTICIPATION],
+    notifyConvocations: async (input) => notified.push(input)
+  });
+  await service.methods.saveClubCompetition("coach@example.com", {
+    ...NOTIFIED_COMPETITION,
+    clubCompetitionId: "CLUB1",
+    place: "Gymnase du Breil",
+    participantJudokaIds: ["J1"]
+  });
+  assert.deepEqual(notified, []);
+});
+
+test("NOTIF : ajouter un judoka à une compétition club ne prévient que sa famille", async () => {
+  const notified = [];
+  const service = createNotifyingClubCompetitionsService({
+    existing: [EXISTING_PARTICIPATION],
+    notifyConvocations: async (input) => notified.push(input)
+  });
+  await service.methods.saveClubCompetition("coach@example.com", {
+    ...NOTIFIED_COMPETITION,
+    clubCompetitionId: "CLUB1",
+    participantJudokaIds: ["J1", "J2"]
+  });
+  assert.deepEqual(
+    notified.map((input) => input.participations.map((row) => row.judokaId)),
+    [["J2"]]
+  );
+});
+
+test("NOTIF : un envoi en échec n'empêche pas d'enregistrer la compétition club", async () => {
+  const service = createNotifyingClubCompetitionsService({
+    notifyConvocations: async () => {
+      throw new Error("service push indisponible");
+    }
+  });
+  const result = await service.methods.saveClubCompetition("coach@example.com", {
+    ...NOTIFIED_COMPETITION,
+    participantJudokaIds: ["J1"]
+  });
+  assert.equal(result.success, true);
+});

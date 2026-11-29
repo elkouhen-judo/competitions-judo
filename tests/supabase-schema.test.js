@@ -321,3 +321,28 @@ test("supabase schema stores the FFJDA agenda server-side only, without contacts
     /contact|niveau/i
   );
 });
+
+test("supabase schema stores push subscriptions per account, server-side only", () => {
+  assert.match(schema, /create table if not exists public\.push_subscriptions/i);
+  const ddl = schema.slice(schema.search(/create table if not exists public\.push_subscriptions/i));
+  const tableDdl = ddl.slice(0, ddl.indexOf(");"));
+  assert.match(tableDdl, /endpoint text primary key/i);
+  assert.match(tableDdl, /id_judoka text not null/i);
+  assert.match(
+    tableDdl,
+    /references public\.judokas \(id_judoka\)\s+on update cascade on delete cascade/i
+  );
+  assert.match(tableDdl, /p256dh text not null/i);
+  assert.match(tableDdl, /auth text not null/i);
+  assert.match(tableDdl, /last_success_at timestamptz/i);
+  assert.match(
+    schema,
+    /create index if not exists push_subscriptions_id_judoka_idx on public\.push_subscriptions \(id_judoka\)/i
+  );
+  assert.match(schema, /alter table public\.push_subscriptions enable row level security/i);
+  assert.match(schema, /revoke all on table public\.push_subscriptions from anon, authenticated/i);
+  assert.match(
+    schema,
+    /grant select, insert, update, delete on table public\.push_subscriptions to service_role/i
+  );
+});

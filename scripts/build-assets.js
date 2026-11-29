@@ -9,6 +9,7 @@ const entryPoints = [
   "assets/app-notifications.ts",
   "assets/app-ui.ts",
   "assets/app-auth.ts",
+  "assets/app-push.ts",
   "assets/app-screen-projections.ts",
   "assets/app-screen-login.ts",
   "assets/app-screen-home.ts",

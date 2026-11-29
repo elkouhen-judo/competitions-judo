@@ -1,6 +1,9 @@
 import type {
   AppScreens,
   AuthApi,
+  PushController,
+  PushRpc,
+  PushState,
   CombatReadModel,
   Competition,
   CompetitionDetail,
@@ -434,12 +437,34 @@ function createInitialState(): KirokuAppState {
       }
     }
 
+    function readHashSnapshot(hash: string) {
+      return normalizeNavigationSnapshot({ viewId: getViewFromHash(hash), ...getHashNavigationState(hash) });
+    }
+
+    // NOTIF-005 : lien d'une notification à ouvrir à la restauration ; lu au lancement, car
+    // l'affichage des données en cache réécrit l'adresse avant la restauration.
+    let pendingLinkHash = getHashNavigationState(window.location.hash).competitionId ? window.location.hash : "";
+
     function restoreNavigationState() {
+      const linked = pendingLinkHash ? readHashSnapshot(pendingLinkHash) : null;
+      pendingLinkHash = "";
       const restored =
+        linked ||
         readHistoryNavigationState(window.history.state) ||
         readSavedNavigationState() ||
-        normalizeNavigationSnapshot({ viewId: getViewFromHash(window.location.hash), ...getHashNavigationState(window.location.hash) });
+        readHashSnapshot(window.location.hash);
       showRestoredNavigationState(restored, { replace: true });
+    }
+
+    // NOTIF-005 : l'application déjà ouverte reçoit l'adresse de la notification touchée ;
+    // avant que le compte soit chargé, l'adresse attend la restauration de la navigation.
+    function openFromUrl(url: string) {
+      const hash = url.includes("#") ? url.slice(url.indexOf("#")) : "";
+      if (!state.currentUser) {
+        pendingLinkHash = hash;
+        return;
+      }
+      showRestoredNavigationState(readHashSnapshot(hash));
     }
 
     function showRestoredNavigationState(
@@ -514,6 +539,7 @@ function createInitialState(): KirokuAppState {
       showView,
       persistNavigationState,
       restoreNavigationState,
+      openFromUrl,
       clearNavigationState,
       setupHistoryNavigation
     };
@@ -1524,6 +1550,16 @@ function createInitialState(): KirokuAppState {
       return loginScreen;
     }
 
+    // NOTIF : état des notifications de l'appareil, lu par l'en-tête et le bloc « Convocation ».
+    const pushStatus = window.Vue.reactive({ state: "unavailable" as PushState });
+    const PUSH_MENU_LABELS: Record<PushState, string> = {
+      unavailable: "",
+      "needs-install": "Notifications : activer",
+      off: "Notifications : activer",
+      on: "Notifications : activées",
+      denied: "Notifications bloquées dans les réglages"
+    };
+
     const headerViewModel: HeaderViewModel = window.Vue.reactive({
       showHeader: false,
       userName: "",
@@ -1541,7 +1577,8 @@ function createInitialState(): KirokuAppState {
         logoutUser,
         openPersonalSpace: () => screens.home.setHomeMode("judoka"),
         openFamilySpace: () => screens.home.setHomeMode("family"),
-        openAccessManagement: () => screens.admins.showAdminsManagement()
+        openAccessManagement: () => screens.admins.showAdminsManagement(),
+        togglePush: () => (pushStatus.state === "on" ? push.disable() : push.enable())
       },
       {
         // Le coach retrouve « Mon espace » ici ; un compte uniquement parent n'en a pas.
@@ -1550,7 +1587,9 @@ function createInitialState(): KirokuAppState {
         ),
         showFamilyLink: window.Vue.computed(() => state.isCoach && state.isParent),
         // CLUBADM-001 : l'admin global ou l'admin d'au moins un club gère les accès.
-        showAdminLink: window.Vue.computed(() => state.isAdmin || state.adminClubIds.length > 0)
+        showAdminLink: window.Vue.computed(() => state.isAdmin || state.adminClubIds.length > 0),
+        pushMenuLabel: window.Vue.computed(() => PUSH_MENU_LABELS[pushStatus.state]),
+        pushMenuDisabled: window.Vue.computed(() => pushStatus.state === "denied")
       }
     );
 
@@ -1582,8 +1621,62 @@ function createInitialState(): KirokuAppState {
       syncOfflineStatusHeader
     } = data;
 
+    const vapidPublicKey = String(runtimeConfig.vapidPublicKey || "");
+    const pushRpc: PushRpc = (method, args) =>
+      new Promise((resolve, reject) => {
+        runServer(method, args, resolve, reject);
+      });
+    const push: PushController = {
+      status: pushStatus,
+      async refresh() {
+        try {
+          pushStatus.state = await window.KirokuPush.getPushState(vapidPublicKey);
+        } catch (_error) {
+          pushStatus.state = "unavailable";
+        }
+      },
+      async enable() {
+        if (pushStatus.state === "needs-install") {
+          // NOTIF-006 : sur iPhone, le push n'existe qu'une fois Ayumi sur l'écran d'accueil.
+          await notifications.confirmAction({
+            message:
+              "Sur iPhone, ajoutez d'abord Ayumi à l'écran d'accueil : bouton Partager, puis « Sur l'écran d'accueil ». Ouvrez ensuite Ayumi depuis son icône pour activer les notifications.",
+            confirmLabel: "Compris",
+            cancelLabel: "Fermer"
+          });
+          return;
+        }
+        try {
+          pushStatus.state = await window.KirokuPush.enablePush(vapidPublicKey, pushRpc);
+          if (pushStatus.state === "on") showSuccess("Notifications activées sur cet appareil.");
+        } catch (error) {
+          showError(error);
+          await push.refresh();
+        }
+      },
+      async disable() {
+        try {
+          await window.KirokuPush.disablePush(pushRpc);
+        } catch (_error) {
+          // Le désabonnement ne bloque jamais la déconnexion.
+        }
+        await push.refresh();
+      }
+    };
+
+    // NOTIF-007 : une fois le compte connu, l'appareil abonné lui est rattaché (une fois par lancement).
+    let pushAttached = false;
+    function applyInitialDataAndAttachPush(initialData: InitialData) {
+      applyInitialData(initialData);
+      if (!pushAttached && vapidPublicKey) {
+        pushAttached = true;
+        void window.KirokuPush.attachPush(pushRpc).catch(() => undefined);
+      }
+    }
+
     const app: KirokuApp = {
-      applyInitialData,
+      applyInitialData: applyInitialDataAndAttachPush,
+      push,
       auth,
       cancelPendingOperation,
       confirmAndRun,
@@ -1617,6 +1710,15 @@ function createInitialState(): KirokuAppState {
     app.loginScreen = loginScreen;
     setupNetworkStatus();
     setupHistoryNavigation();
+    void push.refresh();
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
+        const data = event.data as { type?: string; url?: string } | null;
+        if (data && data.type === "ayumi-open-url" && typeof data.url === "string") {
+          navigation.openFromUrl(data.url);
+        }
+      });
+    }
     setupTooltipPositioning();
     setupSwipeBack();
 
@@ -1627,6 +1729,8 @@ function createInitialState(): KirokuAppState {
 
     async function logoutUser() {
       clearMessage();
+      // NOTIF-007 : un téléphone partagé ne reçoit plus les convocations du compte quitté.
+      if (pushStatus.state === "on") await push.disable();
       await auth.logoutSupabaseSession();
       purgeLocalUserData();
       resetApplicationState();

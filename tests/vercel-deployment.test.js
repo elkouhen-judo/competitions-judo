@@ -1033,3 +1033,47 @@ test("vercel runs the FFJDA agenda sync once a day", () => {
   assert.equal(vercel.functions["api/*.js"].maxDuration, 60);
   assert.ok(fs.existsSync(path.join(root, "api", "ffjudo-sync.js")));
 });
+
+// NOTIF : le service worker affiche chaque push et ouvre la compétition au toucher.
+test("NOTIF : le service worker affiche les convocations et ouvre la compétition", () => {
+  assert.match(serviceWorkerSource, /addEventListener\("push"/);
+  assert.match(serviceWorkerSource, /event\.waitUntil\(self\.registration\.showNotification\(/);
+  assert.match(serviceWorkerSource, /addEventListener\("notificationclick"/);
+  assert.match(serviceWorkerSource, /clients\.openWindow\(/);
+  assert.match(serviceWorkerSource, /ayumi-open-url/);
+});
+
+function renderAppWithEnv(env) {
+  const saved = { ...process.env };
+  Object.assign(process.env, env);
+  let body = "";
+  const res = {
+    setHeader() {},
+    redirect() {},
+    status() {
+      return { send: (value) => (body = value) };
+    }
+  };
+  try {
+    appHandler({ url: "/", headers: { host: "localhost:3100" } }, res);
+  } finally {
+    process.env = saved;
+  }
+  return body;
+}
+
+test("NOTIF : la clé publique VAPID est transmise au navigateur, vide sans configuration", () => {
+  assert.match(
+    renderAppWithEnv({ VAPID_PUBLIC_KEY: "BPUBLICKEY" }),
+    /vapidPublicKey: "BPUBLICKEY"/
+  );
+  const saved = process.env.VAPID_PUBLIC_KEY;
+  delete process.env.VAPID_PUBLIC_KEY;
+  assert.match(renderAppWithEnv({}), /vapidPublicKey: ""/);
+  if (saved !== undefined) process.env.VAPID_PUBLIC_KEY = saved;
+});
+
+test("NOTIF : le service worker vise la fenêtre de l'application et refuse les adresses externes", () => {
+  assert.match(serviceWorkerSource, /new URL\(client\.url\)\.pathname === "\/"/);
+  assert.match(serviceWorkerSource, /!data\.url\.startsWith\("\/\/"\)/);
+});

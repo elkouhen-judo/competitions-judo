@@ -258,6 +258,15 @@
       };
     });
 
+    // NOTIF-001 : la famille peut demander à être prévenue des prochaines convocations.
+    const showPushHint = window.Vue.computed(
+      () => app.push.status.state === "off" || app.push.status.state === "needs-install"
+    );
+
+    function enablePushFromConvocation() {
+      void app.push.enable();
+    }
+
     const showCoachAssessment = window.Vue.computed(() =>
       Boolean(
         state.currentCompetition &&
@@ -285,7 +294,8 @@
           showCombatForm,
           saveCoachReview,
           openNextClubParticipant,
-          openSideCompetition
+          openSideCompetition,
+          enablePushFromConvocation
         },
         {
           competitionTitle,
@@ -317,6 +327,7 @@
           nextClubParticipant,
           competitionSideList,
           competitionConvocation,
+          showPushHint,
         }
       );
     }

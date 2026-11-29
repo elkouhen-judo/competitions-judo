@@ -63,6 +63,8 @@ La suppression ou le détachement d'une compétition club conserve les compétit
 
 `public.club_competitions` porte aussi la convocation (CONV-001) : `lieu`, `date_limite_reponse` (au plus tard le jour de la compétition, contrôlé par l'application) et `message_convocation`. `public.competitions` porte la réponse de présence de chaque participation (CONV-002) : `presence` (`''` sans réponse, `PRESENT` ou `ABSENT`, contrainte `competitions_presence_valid`) et `presence_repondue_le`.
 
+`public.push_subscriptions` (NOTIF-001) garde un abonnement Web Push par appareil : `endpoint` (clé primaire), `id_judoka` (compte abonné, `on delete cascade`), `p256dh`, `auth`, `created_at` et `last_success_at`. Lecture et écriture par le rôle de service uniquement.
+
 ## Exécution
 
 ```

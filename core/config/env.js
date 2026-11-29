@@ -5,6 +5,9 @@ const SUPABASE_JWT_SECRET_ENV = "SUPABASE_JWT_SECRET";
 const MCP_JWT_SECRET_ENV = "MCP_JWT_SECRET";
 const MCP_TOKEN_TTL_SECONDS_ENV = "MCP_TOKEN_TTL_SECONDS";
 const CRON_SECRET_ENV = "CRON_SECRET";
+const VAPID_PUBLIC_KEY_ENV = "VAPID_PUBLIC_KEY";
+const VAPID_PRIVATE_KEY_ENV = "VAPID_PRIVATE_KEY";
+const VAPID_SUBJECT_ENV = "VAPID_SUBJECT";
 const DEFAULT_MCP_TOKEN_TTL_SECONDS = 900;
 
 function getRequiredEnv(name) {
@@ -42,7 +45,17 @@ function getCronSecret() {
   return String(process.env[CRON_SECRET_ENV] || "").trim();
 }
 
+// NOTIF : clés Web Push de l'environnement ; une seule absente = notifications désactivées.
+function getVapidConfig() {
+  const publicKey = String(process.env[VAPID_PUBLIC_KEY_ENV] || "").trim();
+  const privateKey = String(process.env[VAPID_PRIVATE_KEY_ENV] || "").trim();
+  const subject = String(process.env[VAPID_SUBJECT_ENV] || "").trim();
+  return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
+}
+
 module.exports = {
+  getVapidConfig,
+  VAPID_PUBLIC_KEY_ENV,
   CRON_SECRET_ENV,
   getCronSecret,
   SUPABASE_ANON_KEY_ENV,

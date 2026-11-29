@@ -109,6 +109,41 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request));
   }
 });
+
+// NOTIF : chaque push affiche une notification (iOS révoque les abonnements silencieux).
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (_error) {
+    data = {};
+  }
+  const url = typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/";
+  event.waitUntil(self.registration.showNotification(data.title || "Ayumi", {
+    body: data.body || "",
+    tag: data.tag || undefined,
+    data: { url },
+    icon: "/assets/icons/icon-192.png",
+    badge: "/assets/icons/icon-192.png"
+  }));
+});
+
+// NOTIF : toucher la notification ouvre la compétition, dans la fenêtre déjà ouverte si possible.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      // La fenêtre de l'application (/), jamais une autre page du site comme /confidentialite.
+      const existing = windows.find((client) => new URL(client.url).pathname === "/");
+      if (existing) {
+        existing.postMessage({ type: "ayumi-open-url", url });
+        return existing.focus();
+      }
+      return self.clients.openWindow(url);
+    })
+  );
+});
 `.trim();
 }
 

@@ -115,7 +115,8 @@ function handler(req, res) {
       runtime: "vercel",
       appUrl: ${JSON.stringify(escapeScriptString(getRuntimeAppUrl(req)))},
       supabaseUrl: ${JSON.stringify(escapeScriptString(process.env.SUPABASE_URL))},
-      supabaseAnonKey: ${JSON.stringify(escapeScriptString(process.env.SUPABASE_ANON_KEY))}
+      supabaseAnonKey: ${JSON.stringify(escapeScriptString(process.env.SUPABASE_ANON_KEY))},
+      vapidPublicKey: ${JSON.stringify(escapeScriptString(process.env.VAPID_PUBLIC_KEY || ""))}
     };
   </script>`;
 

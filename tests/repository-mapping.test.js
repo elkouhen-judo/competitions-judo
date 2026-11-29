@@ -9,6 +9,7 @@ const createClubCompetitionsRepository = require("../core/repositories/club-comp
 const createInvitationsRepository = require("../core/repositories/invitations.repository");
 const createJudokasRepository = require("../core/repositories/judokas.repository");
 const createParentLinksRepository = require("../core/repositories/parent-links.repository");
+const createPushSubscriptionsRepository = require("../core/repositories/push-subscriptions.repository");
 const {
   toCanonicalCombat,
   toCanonicalCombatScore,
@@ -1291,4 +1292,49 @@ test("INSCR-1 : judokas repository writes the registration season", async () => 
   const judokasRepository = createJudokasRepository(createRepositoryDeps(calls));
   await judokasRepository.setRegistrationSeason("J1", 2027);
   assert.deepEqual(calls, [["patch", "judokas", "id_judoka=eq.J1", { saison_inscription: 2027 }]]);
+});
+
+test("NOTIF : le dépôt des abonnements push lit, réattribue et purge par appareil", async () => {
+  const calls = [];
+  const deps = {
+    ...createRepositoryDeps(calls),
+    supabaseUpsertMany: async (table, payloads, onConflict) =>
+      calls.push(["upsertMany", table, payloads, onConflict])
+  };
+  const repository = createPushSubscriptionsRepository(deps);
+  const row = {
+    endpoint: "https://push.example/abc",
+    id_judoka: "P1",
+    p256dh: "KEY",
+    auth: "AUTH"
+  };
+
+  await repository.upsert(row);
+  assert.deepEqual(calls.pop(), ["upsertMany", "push_subscriptions", [row], "endpoint"]);
+
+  assert.deepEqual(await repository.listByJudokaIds([]), []);
+  assert.equal(calls.length, 0);
+  await repository.listByJudokaIds(["A", "B", "A"]);
+  const [kind, table, query] = calls.pop();
+  assert.equal(kind, "select");
+  assert.equal(table, "push_subscriptions");
+  assert.match(query, /select=endpoint,id_judoka,p256dh,auth/);
+  assert.match(query, /id_judoka=in\.\(A,B\)/);
+  assert.match(query, /order=endpoint\.asc/);
+
+  await repository.removeByEndpoint("https://push.example/abc");
+  assert.deepEqual(calls.pop(), [
+    "delete",
+    "push_subscriptions",
+    `endpoint=eq.https://push.example/abc`
+  ]);
+
+  await repository.markSuccess([]);
+  assert.equal(calls.length, 0);
+  await repository.markSuccess(["https://push.example/abc"]);
+  const [patchKind, patchTable, patchQuery, patchPayload] = calls.pop();
+  assert.equal(patchKind, "patch");
+  assert.equal(patchTable, "push_subscriptions");
+  assert.match(patchQuery, /^endpoint=in\.\(/);
+  assert.match(String(patchPayload.last_success_at), /^\d{4}-\d{2}-\d{2}T/);
 });

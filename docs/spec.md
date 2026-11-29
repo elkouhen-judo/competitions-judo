@@ -170,6 +170,17 @@ This specification does not define:
 - **CONV-005**: Before the competition day, the club competition detail shows « Convocation » with the place, the message, « N présents · N absents · N sans réponse » and the deadline. Each participant row carries its answer and « Présent » / « Absent » to correct it. From 3 days before a response deadline until that deadline, the coach home « À faire » lists the club competition with « N réponses manquantes avant le <date> ».
 - **CONV-006**: An « Absent » answer removes nothing: the judoka stays entered until the coach removes them (COMP-027). Presence answers require a connection (OFF-003).
 
+### 3.3b Convocation notification rules
+
+- **NOTIF-001**: Notifications are opt-in, per device. The account menu shows « Notifications : activer », « Notifications : activées » (touch to turn off) or « Notifications bloquées dans les réglages ». While the device is not subscribed, the competition « Convocation » shows « Être prévenu des prochaines convocations ». The browser permission is asked only when the user touches one of them, never on opening.
+- **NOTIF-002**: When a coach enters a judoka in a club competition, each parent linked to the judoka and the judoka themselves (when they have an account) receive a notification on every subscribed device.
+- **NOTIF-003**: Only a participation created by the save notifies: creating the club competition or adding judokas with « Modifier ou ajouter des judokas ». Changing the name, date, place or message notifies nobody. A club competition whose date is past notifies nobody.
+- **NOTIF-004**: The notification reads « Convocation : <compétition>, <date> » then « Confirmez la présence de <Prénom> avant le <date limite> » for a parent, « Confirmez votre présence avant le <date limite> » for the judoka. Without a response deadline, the text stops after the first name (or « présence »).
+- **NOTIF-005**: Touching the notification opens the competition screen of that judoka, with « Présent » and « Absent ».
+- **NOTIF-006**: On iPhone, notifications require Ayumi added to the home screen. Before that, « Notifications : activer » explains how to add it and asks for no permission.
+- **NOTIF-007**: Logging out unsubscribes the device, even when the session has expired, so a shared phone stops receiving the previous account's convocations. When an account opens Ayumi on a device already subscribed, the device moves to that account without asking permission again.
+- **NOTIF-008**: A failed or slow notification never fails nor delays the coach's save beyond 3 seconds.
+
 ### 3.4 Combat rules
 
 - **CBT-001**: A combat must include a parent competition, a judoka, and a result.
@@ -461,6 +472,9 @@ This specification does not define:
 - **AC-048**: Given a club admin of Judo Club Nantes, when they type part of the last name of a judoka of their club in « Coachs du club » and choose them, then that account coaches Judo Club Nantes; a person outside their clubs is never proposed, and the server refuses a club they do not administer (CLUBADM-010).
 - **AC-049**: Given a parent of a judoka enrolled at Judo Club Nantes, when they request « Pôle Espoir » and an admin of the pôle accepts, then the judoka belongs to both, Judo Club Nantes stays the main club, and the pôle's coaches see the judoka's full history (CLUB-003, CLUBADM-011, CLUBADM-013).
 - **AC-050**: Given a coach who is not a parent of the judoka, or an admin of another structure, when they request or decide a second membership for that judoka, then the server refuses (CLUBADM-011, CLUBADM-013).
+- **AC-051**: Given a parent who enabled notifications, when a coach enters their child in a club competition, then the parent's phone shows « Convocation : <compétition>, <date> » and touching it opens the child's competition with « Présent » / « Absent » (NOTIF-002, NOTIF-005).
+- **AC-052**: Given a club competition whose judokas are all already entered, when the coach only changes its place, then no notification is sent (NOTIF-003).
+- **AC-053**: Given an iPhone where Ayumi is not added to the home screen, when the user touches « Notifications : activer », then Ayumi explains how to add it and no permission is requested (NOTIF-006).
 - **AC-038**: Given an MCP client requests scopes outside the connected user's role perimeter, when the authorization or request is processed, then unsupported scopes are not granted and protected operations are rejected.
 - **AC-039**: Given an MCP OAuth request, when PKCE is missing/invalid or the redirect URI does not exactly match the registered client URI, then the request is rejected.
 

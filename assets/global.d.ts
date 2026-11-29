@@ -20,6 +20,7 @@ import type {
   KirokuUi,
   LoginScreen,
   NotificationsApi,
+  PushApi,
   RuntimeConfig,
   ScreenProjections,
   VueLike
@@ -31,6 +32,7 @@ declare global {
     KIROKU_RUNTIME_CONFIG: RuntimeConfig;
     KirokuUI: KirokuUi;
     KirokuScreenProjections: ScreenProjections;
+    KirokuPush: PushApi;
     KirokuCompetitionFormHelpers: CompetitionFormHelpers;
     createKirokuApp: () => KirokuApp;
     createKirokuAuth: (config: {
