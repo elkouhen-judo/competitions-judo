@@ -178,24 +178,30 @@ function adminScenario() {
       if (filter === "coach") return page(users.filter((user) => user.accessRole === "COACH"));
       return page(users);
     }
-    if (request.method === "setCoachClubs") {
-      return { success: true, message: "Clubs coachés mis à jour." };
+    // CLUBADM-010 : les comptes proposés quand on tape un nom sur la carte du club.
+    if (request.method === "getClubCandidates") {
+      return {
+        candidates: [
+          { judokaId: "j-lea", fullName: "Léa Test", meta: "Judo Club Nantes · lea@example.com" },
+          { judokaId: "p-max", fullName: "Max Test", meta: "Parent · max@example.com" }
+        ]
+      };
     }
     if (request.method === "setJudokaClubs") {
       return { success: true, message: "Club modifié." };
     }
-    if (request.method === "grantCoachRole" || request.method === "revokeCoachRole") {
-      return {
-        success: true,
-        message: request.method === "grantCoachRole" ? "Rôle coach accordé." : "Rôle coach retiré."
-      };
+    if (request.method === "grantCoachRole") {
+      return { success: true, message: "Coach de Pôle Espoir." };
+    }
+    if (request.method === "removeClubCoach") {
+      return { success: true, message: "Coach retiré de ce club." };
     }
     return null;
   };
 }
 
 for (const [name, viewport] of VIEWPORTS) {
-  test(`ADMIN-1 / ADMIN-2 : l'admin filtre les judokas et gère le rôle coach sur ${name}`, async (t) => {
+  test(`ADMIN-2 / CLUBADM-010 : l'admin filtre les judokas et nomme les coachs sur la carte du club sur ${name}`, async (t) => {
     const { page, rpc } = await openApp(t, adminScenario(), "alice@example.com", viewport);
     await page.locator("#accountMenu summary").click();
     await page.getByRole("menuitem", { name: "Gestion des accès" }).click();
@@ -264,58 +270,52 @@ for (const [name, viewport] of VIEWPORTS) {
       .poll(() => rpc.filter((r) => r.method === "setJudokaClubs").map((r) => r.args))
       .toEqual([["j-sam", ["club-nantes"], "club-nantes"]]);
 
-    // UIX-043 : les clubs coachés en pastilles ; le menu ne propose que les autres clubs.
+    // CLUBADM-010 : la ligne d'une personne ne gère plus le rôle coach ; tout se fait sur le club.
+    await row("Léa Test").locator(".card-menu summary").click();
+    await expect(row("Léa Test").getByRole("menuitem", { name: "Nommer coach" })).toHaveCount(0);
+    await expect(
+      row("Léa Test").getByRole("menuitem", { name: "Retirer le rôle coach" })
+    ).toHaveCount(0);
+    await row("Léa Test").locator(".card-menu summary").click();
+    await expect(row("Tom Test").locator(".card-menu")).toHaveCount(1);
+
     await page.locator(".admin-sub-tabs").getByRole("button", { name: "Clubs" }).click();
-    const coachClubs = page.locator("#coachClubsList .admin-card").filter({ hasText: "Tom Test" });
-    await expect(coachClubs.locator(".competition-chip")).toHaveText(["Judo Club Nantes ×"]);
-    const addCoachClub = coachClubs.getByRole("combobox", {
-      name: "Ajouter un club coaché par Tom Test"
-    });
-    await expect(addCoachClub.locator("option")).toHaveText(["Ajouter un club…", "Pôle Espoir"]);
+    await expect(page.locator("#coachClubsList")).toHaveCount(0);
+    const clubCard = (clubName) =>
+      page.locator("#clubsList .admin-card").filter({ hasText: clubName });
+    const pole = clubCard("Pôle Espoir");
+    const search = pole.getByRole("searchbox", { name: "Nommer coach de Pôle Espoir" });
+    await search.fill("te");
+    const options = pole.getByRole("option");
+    await expect(options).toHaveCount(2);
+    await expect(options.first()).toContainText("Léa Test");
+    await expect(options.first()).toContainText("Judo Club Nantes · lea@example.com");
+    await expect(options.last()).toContainText("Parent · max@example.com");
+    assert.deepEqual(rpc.filter((r) => r.method === "getClubCandidates").at(-1).args, [
+      "pole-espoir",
+      "coach",
+      "te"
+    ]);
     await page.screenshot({
-      path: `output/playwright/profiles-admin-${name}-01d-clubs-coaches.png`,
+      path: `output/playwright/profiles-admin-${name}-02-nommer-coach.png`,
       fullPage: true,
       animations: "disabled"
     });
-    await addCoachClub.selectOption({ label: "Pôle Espoir" });
-    await expect
-      .poll(() => rpc.filter((r) => r.method === "setCoachClubs").map((r) => r.args))
-      .toEqual([["j-tom", ["club-nantes", "pole-espoir"]]]);
-    await page.locator(".admin-sub-tabs").getByRole("button", { name: "Utilisateurs" }).click();
-
-    // ROL-007 : nommer coach, c'est affecter à un club ; un parent avec e-mail peut aussi coacher.
-    const card = (fullName) => cards.filter({ hasText: fullName });
-    await card("Léa Test").locator(".card-menu summary").click();
-    await page.screenshot({
-      path: `output/playwright/profiles-admin-${name}-02-nommer-coach.png`,
-      animations: "disabled"
-    });
-    await card("Léa Test").getByRole("menuitem", { name: "Nommer coach" }).click();
-    const coachChoice = card("Léa Test").locator(".admin-user-club-choice");
-    await coachChoice
-      .getByRole("combobox", { name: "Club à coacher" })
-      .selectOption({ label: "Pôle Espoir" });
-    await page.screenshot({
-      path: `output/playwright/profiles-admin-${name}-02b-club-a-coacher.png`,
-      animations: "disabled"
-    });
-    await coachChoice.getByRole("button", { name: "Nommer coach" }).click();
+    await options.first().click();
     await expect
       .poll(() => rpc.filter((r) => r.method === "grantCoachRole").map((r) => r.args))
       .toEqual([["j-lea", "pole-espoir"]]);
-    await card("Max Test").locator(".card-menu summary").click();
-    await expect(card("Max Test").getByRole("menuitem", { name: "Nommer coach" })).toHaveCount(1);
-    await card("Max Test").locator(".card-menu summary").click();
+    await expect(search).toHaveValue("");
 
-    // Retirer le rôle coach demande confirmation dans l'appli.
-    await card("Tom Test").locator(".card-menu summary").click();
-    await card("Tom Test").getByRole("menuitem", { name: "Retirer le rôle coach" }).click();
-    await expect(page.locator("#confirmDialog")).toBeVisible();
-    await expect(page.locator("#confirmDialogConfirm")).toHaveText("Retirer le rôle coach");
+    // « × » retire le coach de ce club seulement, après confirmation dans l'appli.
+    await clubCard("Judo Club Nantes")
+      .getByRole("button", { name: "Retirer Tom Test des coachs de Judo Club Nantes" })
+      .click();
+    await expect(page.locator("#confirmDialog")).toContainText("Ses autres clubs coachés restent.");
     await page.locator("#confirmDialogConfirm").click();
     await expect
-      .poll(() => rpc.filter((r) => r.method === "revokeCoachRole").map((r) => r.args[0]))
-      .toEqual(["j-tom"]);
+      .poll(() => rpc.filter((r) => r.method === "removeClubCoach").map((r) => r.args))
+      .toEqual([["club-nantes", "j-tom"]]);
   });
 }
 

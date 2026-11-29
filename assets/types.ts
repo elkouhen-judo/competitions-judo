@@ -170,9 +170,8 @@ export interface ManagedUserCard {
   /** CLUB-001 : toutes ses structures (club, pôle espoir…), club principal compris. */
   clubIds: string[];
   canHaveClub: boolean;
-  /** ADMIN-1 : rôle coach actuel, et possibilité de le donner. */
+  /** COACH-ROLE : rôle coach actuel (il se donne et se retire sur la carte du club, CLUBADM-010). */
   isCoach: boolean;
-  canBeCoach: boolean;
   /** ADMIN-3 : catégorie d'âge, et signal « Sans club » / « Non réinscrit » d'un judoka. */
   ageCategory: string;
   flag: string;

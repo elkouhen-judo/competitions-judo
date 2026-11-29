@@ -106,6 +106,23 @@ function createRepositories(store) {
       ) || null,
     listByIds: async (ids) =>
       store.judokas.filter((row) => ids.map(String).includes(row.id_judoka)),
+    // CLUBADM-010 : le dépôt réel tolère les accents ; le service affine.
+    searchAccountsByName: async ({ words, scope }) => {
+      store.calls.push(["searchAccountsByName", words, scope]);
+      const fold = (value) =>
+        String(value || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase();
+      return store.judokas.filter(
+        (row) =>
+          row.email &&
+          words.every((word) => fold(`${row.prenom} ${row.nom}`).includes(word)) &&
+          (!scope ||
+            row.club_ids.some((id) => scope.clubIds.includes(id)) ||
+            scope.judokaIds.includes(row.id_judoka))
+      );
+    },
     listByClubIds: async (ids) =>
       store.judokas.filter((row) => row.club_ids.some((id) => ids.includes(id))),
     listCoaches: async () => store.judokas.filter((row) => row.role === "COACH"),
@@ -348,52 +365,63 @@ test("CLUBADM-004 : un coach d'un autre club inscrit chez nous coache en plus no
   );
 });
 
-test("CLUBADM-004 : retirer un coach ne lui enlève que les clubs de l'admin", async () => {
-  const { admin, store } = createServices();
-  const result = await admin.revokeCoachRole("ca@example.com", "C1");
-  assert.match(result.message, /ne coache plus votre club/);
-  assert.deepEqual(
-    store.calls.filter(([name]) => name === "replaceCoachClubs"),
-    [["replaceCoachClubs", "C1", ["REZE"]]]
+test("CLUBADM-010 : l'admin global trouve tout compte avec e-mail par son nom, sans accents", async () => {
+  const store = createStore();
+  store.judokas.push(
+    person("H1", {
+      prenom: "Hélène",
+      nom: "Dupré",
+      email: "h1@example.com",
+      club_id: "NANTES",
+      club_ids: ["NANTES"]
+    })
   );
+  const { admin } = createServices(store);
+  const { candidates } = await admin.getClubCandidates(
+    "admin@example.com",
+    "REZE",
+    "coach",
+    "dupre"
+  );
+  assert.deepEqual(candidates, [
+    { judokaId: "H1", fullName: "Hélène Dupré", meta: "Judo Club Nantes · h1@example.com" }
+  ]);
+  // Prénom et nom ensemble, dans n'importe quel ordre.
+  assert.equal(
+    (await admin.getClubCandidates("admin@example.com", "REZE", "coach", "helene dupre")).candidates
+      .length,
+    1
+  );
+  // Une seule lettre ne cherche rien.
   assert.deepEqual(
-    store.calls.filter(([name]) => name === "update"),
+    (await admin.getClubCandidates("admin@example.com", "REZE", "coach", "d")).candidates,
     []
   );
-  await assert.rejects(
-    () => admin.revokeCoachRole("ca@example.com", "C2"),
-    /ne coache pas vos clubs/
+  // Admin du club : l'admin déjà en place n'est pas proposé.
+  const admins = await admin.getClubCandidates("admin@example.com", "NANTES", "admin", "test");
+  assert.equal(
+    admins.candidates.some((candidate) => candidate.judokaId === "CA1"),
+    false
   );
 });
 
-test("CLUBADM-010 : depuis la carte du club, l'admin du club nomme coach par e-mail une personne de son club", async () => {
-  const { admin, store } = createServices();
-  const result = await admin.addClubCoach("ca@example.com", "NANTES", " N1@Example.com ");
-  assert.match(result.message, /Coach de Judo Club Nantes/);
-  assert.deepEqual(
-    store.calls.filter(([name]) => name === "replaceCoachClubs"),
-    [["replaceCoachClubs", "N1", ["NANTES"]]]
+test("CLUBADM-010 : un admin de club ne trouve que les personnes de ses clubs, et jamais pour nommer un admin", async () => {
+  const { admin } = createServices();
+  const { candidates } = await admin.getClubCandidates("ca@example.com", "NANTES", "coach", "test");
+  // Judokas de Nantes avec e-mail, parent d'un judoka de Nantes ; C1 coache déjà Nantes, N2 n'a pas d'e-mail.
+  assert.deepEqual(candidates.map((candidate) => candidate.judokaId).sort(), ["D1", "N1", "P1"]);
+  assert.equal(
+    candidates.find((candidate) => candidate.judokaId === "P1").meta,
+    "Parent · p1@example.com"
   );
   await assert.rejects(
-    () => admin.addClubCoach("ca@example.com", "NANTES", "inconnu@example.com"),
-    /Aucun compte trouvé/
-  );
-  // Une personne d'un autre club, ou un club qu'il n'administre pas : refusé.
-  await assert.rejects(
-    () => admin.addClubCoach("ca@example.com", "NANTES", "r1@example.com"),
+    () => admin.getClubCandidates("ca@example.com", "REZE", "coach", "test"),
     /hors de vos clubs/
   );
   await assert.rejects(
-    () => admin.addClubCoach("ca@example.com", "REZE", "n1@example.com"),
-    /hors de vos clubs/
+    () => admin.getClubCandidates("ca@example.com", "NANTES", "admin", "test"),
+    /admin global/
   );
-  // L'admin global nomme n'importe quel compte avec e-mail, pour n'importe quel club.
-  await admin.addClubCoach("admin@example.com", "REZE", "s1@example.com");
-  assert.deepEqual(store.calls.filter(([name]) => name === "replaceCoachClubs").pop(), [
-    "replaceCoachClubs",
-    "S1",
-    ["REZE"]
-  ]);
 });
 
 test("CLUBADM-010 : retirer un coach d'un club garde ses autres clubs coachés", async () => {
@@ -424,14 +452,7 @@ test("CLUBADM-001 : les droits de l'admin global restent hors de portée d'un ad
   );
   await assert.rejects(() => admin.deleteUser("ca@example.com", "N1"), /réservée aux admins/);
   await assert.rejects(() => clubs.deleteClub("ca@example.com", "NANTES"), /admin global/);
-  await assert.rejects(
-    () => clubs.setCoachClubs("ca@example.com", "C1", ["NANTES"]),
-    /admin global/
-  );
-  await assert.rejects(
-    () => clubs.addClubAdmin("ca@example.com", "NANTES", "n1@example.com"),
-    /admin global/
-  );
+  await assert.rejects(() => clubs.addClubAdmin("ca@example.com", "NANTES", "N1"), /admin global/);
   await assert.rejects(
     () => clubs.saveClub("ca@example.com", { name: "Nouveau club" }),
     /admin global/
@@ -504,16 +525,20 @@ test("CLUBADM-006 : l'admin du club ne change que ses clubs dans les clubs d'un 
   );
 });
 
-test("CLUBADM-001 : l'admin global nomme et retire l'admin d'un club par son e-mail", async () => {
+test("CLUBADM-001 : l'admin global nomme et retire l'admin d'un club choisi par son nom", async () => {
   const { clubs, store } = createServices();
-  await clubs.addClubAdmin("admin@example.com", "REZE", "P2@example.com");
+  await clubs.addClubAdmin("admin@example.com", "REZE", "P2");
   await assert.rejects(
-    () => clubs.addClubAdmin("admin@example.com", "NANTES", "ca@example.com"),
+    () => clubs.addClubAdmin("admin@example.com", "NANTES", "CA1"),
     /déjà ce club/
   );
   await assert.rejects(
-    () => clubs.addClubAdmin("admin@example.com", "NANTES", "ghost@example.com"),
-    /Aucun compte/
+    () => clubs.addClubAdmin("admin@example.com", "NANTES", "GHOST"),
+    /introuvable/
+  );
+  await assert.rejects(
+    () => clubs.addClubAdmin("admin@example.com", "NANTES", "N2"),
+    /e-mail de connexion/
   );
   await clubs.removeClubAdmin("admin@example.com", "NANTES", "CA1");
   assert.deepEqual(
@@ -640,7 +665,10 @@ test("CLUBADM-009 : un admin de club ne retire ni le rôle coach ni le club d'un
   );
   store.coachLinks.push({ id_coach: "G1", id_club: "NANTES" });
   const { admin, clubs } = createServices(store);
-  await assert.rejects(() => admin.revokeCoachRole("ca@example.com", "G1"), /admin global/);
+  await assert.rejects(
+    () => admin.removeClubCoach("ca@example.com", "NANTES", "G1"),
+    /admin global/
+  );
   await assert.rejects(
     () => clubs.setJudokaClubs("ca@example.com", "G1", [], null),
     /admin global/
@@ -742,7 +770,7 @@ test("CLUBADM-008 : l'admin de la structure demandée accepte ; le club principa
   const { clubs, store } = createMembershipServices();
   await clubs.requestClubMembership("p2@example.com", "R1", "NANTES");
   // CA1 administre Nantes : il voit la demande, avec le club actuel et le parent demandeur.
-  const { requests } = await clubs.listMembershipRequests("ca@example.com");
+  const { requests } = await clubs.getMembershipRequests("ca@example.com");
   assert.equal(requests.length, 1);
   assert.equal(requests[0].clubName, "Judo Club Nantes");
   assert.deepEqual(requests[0].currentClubNames, ["Judo Club Rezé"]);
@@ -763,13 +791,13 @@ test("CLUBADM-008 : un admin d'une autre structure ne décide pas ; l'admin glob
   const { clubs, store } = createMembershipServices();
   await clubs.requestClubMembership("p1@example.com", "N2", "POLE");
   // CA1 administre Nantes, pas le pôle : la demande ne lui est ni montrée ni décidable.
-  assert.deepEqual((await clubs.listMembershipRequests("ca@example.com")).requests, []);
+  assert.deepEqual((await clubs.getMembershipRequests("ca@example.com")).requests, []);
   await assert.rejects(
     () => clubs.decideMembershipRequest("ca@example.com", "REQ1", true),
     /hors de vos clubs/
   );
-  await assert.rejects(() => clubs.listMembershipRequests("p1@example.com"), /réservée aux admins/);
-  const { requests } = await clubs.listMembershipRequests("admin@example.com");
+  await assert.rejects(() => clubs.getMembershipRequests("p1@example.com"), /réservée aux admins/);
+  const { requests } = await clubs.getMembershipRequests("admin@example.com");
   assert.equal(requests.length, 1);
   const result = await clubs.decideMembershipRequest("admin@example.com", "REQ1", false);
   assert.equal(result.message, "Demande refusée.");

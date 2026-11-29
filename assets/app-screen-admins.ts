@@ -33,9 +33,6 @@
       changingClubUserId: "",
       // CLUB-001 : clubs cochés et club principal en cours de choix, enregistrés ensemble.
       userClubDraft: { clubIds: [] as string[], mainClubId: "" },
-      // COACH-ROLE : utilisateur dont le choix du club à coacher est ouvert, et le club choisi.
-      coachingUserId: "",
-      coachClubDraft: ""
     };
     // Clubs et coachs (gestion des clubs, réservée aux admins).
     const clubsData = window.Vue.reactive({
@@ -44,10 +41,12 @@
       clubAdmins: [] as Array<{ judokaId: string; firstName: string; lastName: string; accountEmail: string }>,
       // CLUBADM-001 : l'admin global voit tout ; un admin de club, ses clubs seulement.
       isGlobalAdmin: true,
-      // E-mail saisi pour nommer un admin, par club.
-      adminEmailDrafts: {} as Record<string, string>,
-      // CLUBADM-010 : e-mail saisi pour nommer un coach, par club.
-      coachEmailDrafts: {} as Record<string, string>,
+      // CLUBADM-010 : nom saisi par club et par rôle (« club:coach », « club:admin »), et les
+      // comptes proposés pour le champ en cours.
+      rightsTexts: {} as Record<string, string>,
+      rightsActiveKey: "",
+      rightsCandidates: [] as Array<{ judokaId: string; fullName: string; meta: string }>,
+      rightsLoaded: false,
       // CLUBADM-008 : demandes de deuxième structure que l'appelant peut décider.
       membershipRequests: [] as import("../core/types").MembershipRequestItem[]
     });
@@ -125,12 +124,7 @@
         const meta = [user.roleLabel, user.ageCategory, clubNames].filter(Boolean).join(" · ");
         // CLUBADM-009 : un admin de club n'agit pas sur un admin global.
         const isProtected = !clubsData.isGlobalAdmin && user.isAdmin;
-        // COACH-ROLE : les clubs qu'il peut encore coacher (tous, ou ceux de l'admin de club).
-        const coachClubOptions = clubsData.clubs
-          .filter((club) => !club.coachIds.includes(user.judokaId))
-          .map((club) => ({ clubId: club.clubId, name: club.name }));
-        const canBeCoach = user.canBeCoach && coachClubOptions.length > 0;
-        return { ...user, meta, isProtected, canBeCoach, coachClubOptions, initials: getNameInitials(user.fullName) };
+        return { ...user, meta, isProtected, initials: getNameInitials(user.fullName) };
       })
     );
     // CLUBADM-002 : un admin de club ne voit pas les profils sans club.
@@ -199,13 +193,6 @@
         };
       })
     );
-    const coachCards = window.Vue.computed(() =>
-      clubsData.coaches.map((coach) => ({
-        judokaId: coach.judokaId,
-        fullName: getJudokaDisplayName(coach) || coach.accountEmail || "Coach",
-        clubIds: clubsData.clubs.filter((club) => club.coachIds.includes(coach.judokaId)).map((club) => club.clubId)
-      }))
-    );
     const hasClubs = window.Vue.computed(() => clubsData.clubs.length > 0);
 
     function ensureAdminsViewModel() {
@@ -225,8 +212,6 @@
           resetAdminForm,
           resetUsersSearch,
           selectUsersFilter,
-          grantCoachRole,
-          revokeCoachRole,
           revokeAdminRole,
           saveAdminRole,
           showAdminsPreviousPage,
@@ -241,19 +226,17 @@
           cancelRenameClub,
           saveRenameClub,
           deleteClub,
-          toggleCoachClub,
           saveUserClubs,
           toggleUserClubDraft,
           setUserMainClubDraft,
           openUserClubChoice,
-          openCoachClubChoice,
           withDe: ui.withDe,
-          addClubAdmin,
           removeClubAdmin,
-          updateClubAdminEmail,
-          addClubCoach,
           removeClubCoach,
-          updateClubCoachEmail,
+          updateRightsSearch,
+          openRightsSearch,
+          closeRightsSearch,
+          pickRightsCandidate,
           decideMembershipRequest
         },
         {
@@ -297,11 +280,12 @@
           clubOptions,
           userClubDraftOptions,
           clubCards,
-          coachCards,
           hasClubs,
           isGlobalAdmin,
-          clubAdminEmailDrafts: window.Vue.computed(() => clubsData.adminEmailDrafts),
-      clubCoachEmailDrafts: window.Vue.computed(() => clubsData.coachEmailDrafts),
+          rightsTexts: window.Vue.computed(() => clubsData.rightsTexts),
+          rightsActiveKey: window.Vue.computed(() => clubsData.rightsActiveKey),
+          rightsCandidates: window.Vue.computed(() => clubsData.rightsCandidates),
+          rightsLoaded: window.Vue.computed(() => clubsData.rightsLoaded),
           membershipRequestCards: window.Vue.computed(() =>
             clubsData.membershipRequests.map((request) => ({
               ...request,
@@ -491,10 +475,9 @@
     type ClubActionMethod =
       | "saveClub"
       | "deleteClub"
-      | "setCoachClubs"
       | "addClubAdmin"
       | "removeClubAdmin"
-      | "addClubCoach"
+      | "grantCoachRole"
       | "removeClubCoach"
       | "decideMembershipRequest";
     function runClubAction<M extends ClubActionMethod>(
@@ -561,26 +544,68 @@
       });
     }
 
-    function toggleCoachClub(coachId: string, clubId: string, checked: boolean) {
-      if (!clubId) return;
-      const coach = coachCards.value.find((card) => card.judokaId === coachId);
-      const current = coach ? coach.clubIds : [];
-      const next = checked ? [...new Set([...current, clubId])] : current.filter((id) => id !== clubId);
-      runClubAction("setCoachClubs", [coachId, next]);
+    // CLUBADM-010 : on nomme coach ou admin d'un club en tapant son nom ; le serveur propose
+    // les comptes avec e-mail du périmètre de l'admin.
+    type RightsRole = "coach" | "admin";
+    let rightsSearchTimer: number | null = null;
+    let rightsRequestSeq = 0;
+    const rightsKey = (clubId: string, role: RightsRole) => `${clubId}:${role}`;
+
+    function openRightsSearch(clubId: string, role: RightsRole) {
+      const key = rightsKey(clubId, role);
+      if (clubsData.rightsActiveKey !== key) {
+        clubsData.rightsActiveKey = key;
+        clubsData.rightsCandidates = [];
+        clubsData.rightsLoaded = false;
+      }
     }
 
-    // CLUBADM-001 : l'admin global nomme un admin du club par l'e-mail de son compte.
-    function updateClubAdminEmail(clubId: string, value: string) {
-      clubsData.adminEmailDrafts = { ...clubsData.adminEmailDrafts, [clubId]: String(value || "") };
+    function closeRightsSearch(clubId: string, role: RightsRole) {
+      // Laisse le clic sur une proposition aboutir avant de fermer la liste ; un autre champ
+      // ouvert entre-temps garde la sienne.
+      const key = rightsKey(clubId, role);
+      window.setTimeout(() => {
+        if (clubsData.rightsActiveKey === key) clubsData.rightsActiveKey = "";
+      }, 150);
     }
 
-    function addClubAdmin(clubId: string) {
-      const targetEmail = cleanText(clubsData.adminEmailDrafts[clubId]);
-      if (!targetEmail) {
-        showError({ message: "Saisissez l'e-mail du compte." });
+    function updateRightsSearch(clubId: string, role: RightsRole, value: string) {
+      const key = rightsKey(clubId, role);
+      clubsData.rightsTexts = { ...clubsData.rightsTexts, [key]: String(value || "") };
+      clubsData.rightsActiveKey = key;
+      clubsData.rightsLoaded = false;
+      if (rightsSearchTimer !== null) window.clearTimeout(rightsSearchTimer);
+      const query = cleanText(value);
+      if (query.replace(/\s+/g, "").length < 2) {
+        clubsData.rightsCandidates = [];
         return;
       }
-      runClubAction("addClubAdmin", [clubId, targetEmail], () => updateClubAdminEmail(clubId, ""));
+      rightsSearchTimer = window.setTimeout(() => {
+        rightsSearchTimer = null;
+        const seq = ++rightsRequestSeq;
+        app.runServer(
+          "getClubCandidates",
+          [clubId, role, query],
+          (data) => {
+            // Une frappe plus récente garde sa propre réponse.
+            if (seq !== rightsRequestSeq || clubsData.rightsActiveKey !== key) return;
+            clubsData.rightsCandidates = Array.isArray(data.candidates) ? data.candidates : [];
+            clubsData.rightsLoaded = true;
+          },
+          showError
+        );
+      }, 250);
+    }
+
+    function pickRightsCandidate(clubId: string, role: RightsRole, judokaId: string) {
+      const key = rightsKey(clubId, role);
+      const reset = () => {
+        clubsData.rightsTexts = { ...clubsData.rightsTexts, [key]: "" };
+        clubsData.rightsCandidates = [];
+        clubsData.rightsActiveKey = "";
+      };
+      if (role === "coach") runClubAction("grantCoachRole", [judokaId, clubId], reset);
+      else runClubAction("addClubAdmin", [clubId, judokaId], reset);
     }
 
     async function removeClubAdmin(clubId: string, judokaId: string, fullName: string) {
@@ -596,7 +621,7 @@
     // CLUBADM-008 : demandes de deuxième structure ; l'admin global les voit toutes.
     function loadMembershipRequests() {
       app.runServer(
-        "listMembershipRequests",
+        "getMembershipRequests",
         [],
         (data) => {
           clubsData.membershipRequests = Array.isArray(data.requests) ? data.requests : [];
@@ -628,20 +653,7 @@
       runClubAction("decideMembershipRequest", [requestId, accept]);
     }
 
-    // CLUBADM-010 : sur la carte du club, on nomme un coach par l'e-mail de son compte.
-    function updateClubCoachEmail(clubId: string, value: string) {
-      clubsData.coachEmailDrafts = { ...clubsData.coachEmailDrafts, [clubId]: String(value || "") };
-    }
-
-    function addClubCoach(clubId: string) {
-      const targetEmail = cleanText(clubsData.coachEmailDrafts[clubId]);
-      if (!targetEmail) {
-        showError({ message: "Saisissez l'e-mail du compte." });
-        return;
-      }
-      runClubAction("addClubCoach", [clubId, targetEmail], () => updateClubCoachEmail(clubId, ""));
-    }
-
+    // CLUBADM-010 : « × » retire le coach de ce club ; ses autres clubs coachés restent.
     async function removeClubCoach(clubId: string, judokaId: string, fullName: string) {
       const confirmed = await notifications.confirmAction({
         message: `Retirer ${fullName} des coachs de ${getClubName(clubId)} ? Ses autres clubs coachés restent.`,
@@ -723,47 +735,6 @@
 
     // ADMIN-1 : nommer un coach se fait d'un toucher ; le retirer demande confirmation (UIX-038).
     // COACH-ROLE : « Nommer coach » ouvre le choix du club à coacher sous la ligne.
-    function openCoachClubChoice(judokaId: string, clubIds: string[] = []) {
-      const viewModel = getAdminsViewModel();
-      const isOpen = viewModel.coachingUserId === judokaId;
-      viewModel.coachingUserId = isOpen ? "" : judokaId;
-      viewModel.coachClubDraft = !isOpen && clubIds.length === 1 ? clubIds[0] : "";
-    }
-
-    function grantCoachRole(judokaId: string, fullName: string) {
-      const clubId = getAdminsViewModel().coachClubDraft;
-      if (!clubId) {
-        showError({ message: "Choisissez le club à coacher." });
-        return;
-      }
-      app.runServer(
-        "grantCoachRole",
-        [judokaId, clubId],
-        (response) => {
-          getAdminsViewModel().coachingUserId = "";
-          showSuccess(response.message || `${fullName} est coach.`);
-          refreshAdminsManagement();
-        },
-        showError
-      );
-    }
-
-    function revokeCoachRole(judokaId: string, fullName: string) {
-      app.confirmAndRun({
-        // CLUBADM-004 : un admin de club ne retire que ses clubs au coach.
-        message: clubsData.isGlobalAdmin
-          ? `Retirer le rôle coach ${ui.withDe(fullName)} ? Ses clubs coachés lui seront retirés ; son profil et ses compétitions restent.`
-          : `${fullName} ne coachera plus vos clubs. S'il coache un autre club, il le garde ; son profil et ses compétitions restent.`,
-        confirmLabel: clubsData.isGlobalAdmin ? "Retirer le rôle coach" : "Retirer de vos clubs",
-        method: "revokeCoachRole",
-        args: [judokaId],
-        onSuccess: (response) => {
-          showSuccess(response.message);
-          refreshAdminsManagement();
-        }
-      });
-    }
-
     function selectUsersFilter(value: string) {
       usersFilterState.value = value === "noClub" || value === "notRegistered" || value === "coach" ? value : "";
       state.usersCurrentPage = 1;

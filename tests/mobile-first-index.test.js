@@ -507,11 +507,11 @@ test("competition form keeps age and weight categories without place or actual w
   );
   assert.match(
     bundle,
-    /select v-if="competitionWeightCategoryOptions\.length" id="competition_categorie_poids" v-model="competitionForm\.weightCategory"/
+    /select v-if="competitionWeightCategoryOptions\.length" :id="'competition_categorie_poids'" v-model="competitionForm\.weightCategory"/
   );
   assert.match(
     bundle,
-    /input v-else id="competition_categorie_poids" v-model="competitionForm\.weightCategory" type="text" :disabled="!competitionForm\.ageCategory"/
+    /input v-else :id="'competition_categorie_poids'" v-model="competitionForm\.weightCategory" type="text" :disabled="!competitionForm\.ageCategory"/
   );
   assert.match(bundle, /v-for="weightOption in competitionWeightCategoryOptions"/);
   assert.doesNotMatch(

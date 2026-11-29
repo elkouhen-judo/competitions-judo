@@ -71,6 +71,15 @@ export interface JudokasRepository {
   listCoaches(): Promise<JudokaRow[]>;
   listAll(): Promise<JudokaRow[]>;
   listByIds(ids: string[]): Promise<JudokaRow[]>;
+  /**
+   * CLUBADM-010 : comptes avec e-mail dont le nom ou le prénom contient chaque mot, dans un
+   * périmètre optionnel. Les voyelles sont des jokers : le service affine sans accents.
+   */
+  searchAccountsByName(options: {
+    words: string[];
+    scope?: { clubIds: string[]; judokaIds: string[] };
+    limit: number;
+  }): Promise<JudokaRow[]>;
   listByClubIds(clubIds: string[]): Promise<JudokaRow[]>;
   countByClub(idClub: string): Promise<number>;
   setClubs(idJudoka: string, clubIds: string[], mainClubId: string | null): Promise<void>;
@@ -201,6 +210,43 @@ export default function createJudokasRepository(deps: SupabaseRestDeps): Judokas
   function quoteLogicValue(value: string): string {
     const escaped = value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
     return encodeURIComponent(`"${escaped}"`);
+  }
+
+  // CLUBADM-010 : « helene » trouve « Hélène » : chaque voyelle, tiret ou apostrophe devient un joker.
+  function accentTolerantPattern(word: string): string {
+    const folded = word.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return quoteLogicValue(`*${folded.replace(/[aeiouyc'\-%_*]/g, "_")}*`);
+  }
+
+  async function searchAccountsByName(options: {
+    words: string[];
+    scope?: { clubIds: string[]; judokaIds: string[] };
+    limit: number;
+  }): Promise<JudokaRow[]> {
+    const words = options.words.filter(Boolean);
+    if (!words.length) return [];
+    const logicFilters = words.map((word) => {
+      const pattern = accentTolerantPattern(word);
+      return `or(nom.ilike.${pattern},prenom.ilike.${pattern})`;
+    });
+    if (options.scope) {
+      const clubIds = uniqueIds(options.scope.clubIds);
+      const judokaIds = uniqueIds(options.scope.judokaIds);
+      const conditions = [
+        ...(clubIds.length ? [`club_ids.ov.{${clubIds.map(quoteLogicValue).join(",")}}`] : []),
+        ...(judokaIds.length ? [`id_judoka.in.(${judokaIds.map(quoteLogicValue).join(",")})`] : [])
+      ];
+      logicFilters.push(conditions.length ? `or(${conditions.join(",")})` : "id_judoka.is.null");
+    }
+    const query = [
+      "select=*",
+      "email=not.is.null",
+      "email=neq.",
+      `and=(${logicFilters.join(",")})`,
+      JUDOKA_ORDER
+    ].join("&");
+    const { rows } = await supabaseSelectPage<JudokaRow>("judokas", query, options.limit);
+    return rows;
   }
 
   // PAGE-3 : une page d'utilisateurs triée par nom, lue après un curseur (et non par décalage).
@@ -409,6 +455,7 @@ export default function createJudokasRepository(deps: SupabaseRestDeps): Judokas
   }
 
   return {
+    searchAccountsByName,
     getByEmail,
     getIdentityByEmail,
     getById,

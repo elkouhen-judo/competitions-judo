@@ -185,12 +185,13 @@
             <option value="Droitier">Droitier</option>
             <option value="Gaucher">Gaucher</option>
           </select>
+          <!-- Liste ou champ libre : l'id est posé par Vue, pour n'exister qu'une fois dans la page. -->
           <label for="judoka_categorie_poids">Catégorie de poids</label>
-          <select v-if="weightCategoryOptions.length" id="judoka_categorie_poids" v-model="weightCategoryEditing">
+          <select v-if="weightCategoryOptions.length" :id="'judoka_categorie_poids'" v-model="weightCategoryEditing">
             <option value="">Non renseignée</option>
             <option v-for="weightOption in weightCategoryOptions" :key="weightOption" :value="weightOption">{{ weightOption }}</option>
           </select>
-          <input v-else id="judoka_categorie_poids" v-model="weightCategoryEditing" type="text" :disabled="!ageCategoryEditing" :placeholder="ageCategoryEditing ? 'Ex : -24kg' : 'Sélectionnez une catégorie d’âge'">
+          <input v-else :id="'judoka_categorie_poids'" v-model="weightCategoryEditing" type="text" :disabled="!ageCategoryEditing" :placeholder="ageCategoryEditing ? 'Ex : -24kg' : 'Sélectionnez une catégorie d’âge'">
           <template v-if="yearInCategoryOptions.length">
             <label for="judoka_annee_categorie">Année dans la catégorie</label>
             <select id="judoka_annee_categorie" v-model="yearInCategoryEditing">

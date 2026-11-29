@@ -491,6 +491,13 @@ for (const [name, viewport] of [
       await expect(rows.nth(1)).toContainText("À saisir");
       await expect(rows.nth(2).locator(".medal-dot")).toHaveText("3");
     }
+    // « Duplicate form field id » : aucun identifiant n'existe deux fois dans la page.
+    const duplicateIds = await page.evaluate(() => {
+      const counts = {};
+      document.querySelectorAll("[id]").forEach((el) => (counts[el.id] = (counts[el.id] || 0) + 1));
+      return Object.keys(counts).filter((id) => counts[id] > 1);
+    });
+    assert.deepEqual(duplicateIds, []);
     await shot(page, "06-fiche");
   });
 }

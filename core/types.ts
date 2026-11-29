@@ -583,10 +583,13 @@ export interface RpcMethods {
   grantAdminRole: (email: string, targetEmail: string) => Promise<OperationResult>;
   /** COACH-ROLE : affecte un compte avec e-mail comme coach d'un club ; la base en déduit le rôle. */
   grantCoachRole: (email: string, idJudoka: string, clubId?: string) => Promise<OperationResult>;
-  /** ADMIN-1 : retire le rôle coach et les clubs coachés. */
-  revokeCoachRole: (email: string, idJudoka: string) => Promise<OperationResult>;
-  /** CLUBADM-010 : nomme coach d'un club le compte de cet e-mail (admin global, ou admin de ce club). */
-  addClubCoach: (email: string, idClub: string, targetEmail: string) => Promise<OperationResult>;
+  /** CLUBADM-010 : comptes à nommer coach ou admin d'un club, par nom (8 au plus, périmètre de l'appelant). */
+  getClubCandidates: (
+    email: string,
+    idClub: string,
+    role: "coach" | "admin",
+    query: string
+  ) => Promise<{ candidates: { judokaId: string; fullName: string; meta: string }[] }>;
   /** CLUBADM-010 : retire un coach d'un club, ses autres clubs coachés restent. */
   removeClubCoach: (email: string, idClub: string, idCoach: string) => Promise<OperationResult>;
   /** Retire le rôle administrateur d'un judoka. */
@@ -604,11 +607,9 @@ export interface RpcMethods {
   /** CLUBADM-008 : la famille annule sa demande en attente. */
   cancelClubMembershipRequest: (email: string, idJudoka: string) => Promise<OperationResult>;
   /** CLUBADM-008 : demandes en attente que l'appelant peut décider (admin global : toutes). */
-  listMembershipRequests: (email: string) => Promise<{ requests: MembershipRequestItem[] }>;
+  getMembershipRequests: (email: string) => Promise<{ requests: MembershipRequestItem[] }>;
   /** CLUBADM-008 : accepte ou refuse une demande en attente. */
   decideMembershipRequest: (email: string, idRequest: string, accept: boolean) => Promise<OperationResult>;
-  /** Remplace la liste des clubs coachés par un coach. Admin uniquement. */
-  setCoachClubs: (email: string, idCoach: string, clubIds: string[]) => Promise<OperationResult>;
   /** CLUB-001 : remplace les clubs d'un judoka et choisit son club principal (le premier par défaut). Admin uniquement. */
   setJudokaClubs: (
     email: string,
@@ -624,8 +625,8 @@ export interface RpcMethods {
     /** CLUBADM-003 : club de l'import, choisi par un admin de club. */
     clubId?: string
   ) => Promise<UserImportSummary>;
-  /** CLUBADM-001 : l'admin global nomme un admin du club par l'e-mail de son compte. */
-  addClubAdmin: (email: string, idClub: string, targetEmail: string) => Promise<OperationResult>;
+  /** CLUBADM-001 : l'admin global nomme un admin du club, choisi par son nom (CLUBADM-010). */
+  addClubAdmin: (email: string, idClub: string, idAdmin: string) => Promise<OperationResult>;
   /** CLUBADM-001 : l'admin global retire un admin du club. */
   removeClubAdmin: (email: string, idClub: string, idAdmin: string) => Promise<OperationResult>;
   /** Supprime une compétition de club. */

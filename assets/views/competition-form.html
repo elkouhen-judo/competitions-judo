@@ -63,12 +63,13 @@
               <p v-if="competitionFormErrors.ageCategory" id="competition_categorie_age_error" class="field-error" role="alert">{{ competitionFormErrors.ageCategory }}</p>
             </div>
             <div>
+              <!-- Liste ou champ libre : l'id est posé par Vue, pour n'exister qu'une fois dans la page. -->
               <label for="competition_categorie_poids">Catégorie de poids</label>
-              <select v-if="competitionWeightCategoryOptions.length" id="competition_categorie_poids" v-model="competitionForm.weightCategory">
+              <select v-if="competitionWeightCategoryOptions.length" :id="'competition_categorie_poids'" v-model="competitionForm.weightCategory">
                 <option value="">Non renseignée</option>
                 <option v-for="weightOption in competitionWeightCategoryOptions" :key="weightOption" :value="weightOption">{{ weightOption }}</option>
               </select>
-              <input v-else id="competition_categorie_poids" v-model="competitionForm.weightCategory" type="text" :disabled="!competitionForm.ageCategory" :placeholder="competitionForm.ageCategory ? 'Ex : -24kg' : 'Sélectionnez une catégorie d’âge'">
+              <input v-else :id="'competition_categorie_poids'" v-model="competitionForm.weightCategory" type="text" :disabled="!competitionForm.ageCategory" :placeholder="competitionForm.ageCategory ? 'Ex : -24kg' : 'Sélectionnez une catégorie d’âge'">
             </div>
           </div>
         </div>

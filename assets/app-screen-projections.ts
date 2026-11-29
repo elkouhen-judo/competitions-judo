@@ -162,10 +162,8 @@
       clubId: user.clubId || "",
       clubIds: Array.isArray(user.clubIds) && user.clubIds.length ? user.clubIds : user.clubId ? [user.clubId] : [],
       canHaveClub: user.profileType !== "PARENT",
-      // COACH-ROLE : tout compte avec e-mail, parent compris, peut coacher un club ; on est coach
-      // tant qu'on coache au moins un club (les clubs encore possibles sont calculés par l'écran).
+      // COACH-ROLE : on est coach tant qu'on coache au moins un club (CLUBADM-010 : affecté sur le club).
       isCoach: user.accessRole === "COACH",
-      canBeCoach: Boolean(user.accountEmail),
       ageCategory: user.profileType === "PARENT" ? "" : user.ageCategory || "",
       flag: getManagedUserFlag(user, currentSeasonStartYear)
     }));
@@ -208,7 +206,6 @@
       clubIds: [],
       canHaveClub: false,
       isCoach: false,
-      canBeCoach: false,
       ageCategory: "",
       flag: ""
     }));

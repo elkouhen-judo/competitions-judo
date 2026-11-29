@@ -528,7 +528,7 @@ test("a club can only be deleted when it has no judoka, no coach and no competit
   );
 });
 
-test("clubs can only be assigned to coaches, and only existing clubs", async () => {
+test("CLUBADM-008 : un judoka n'est inscrit directement que dans un club existant", async () => {
   const calls = [];
   const service = createClubsServiceFor({
     calls,
@@ -542,17 +542,6 @@ test("clubs can only be assigned to coaches, and only existing clubs", async () 
     ]
   });
 
-  await service.methods.setCoachClubs("admin@example.com", "COACH1", ["NANTES", "NANTES"]);
-  assert.deepEqual(calls, [["replaceCoachClubs", "COACH1", ["NANTES"]]]);
-  await assert.rejects(
-    () => service.methods.setCoachClubs("admin@example.com", "J1", ["NANTES"]),
-    /Coach introuvable/
-  );
-  await assert.rejects(
-    () => service.methods.setCoachClubs("admin@example.com", "COACH1", ["GHOST"]),
-    /Club introuvable/
-  );
-
   // CLUBADM-008 : un seul club en direct ; l'admin global inscrit ou change de club, jamais
   // n'ajoute une seconde structure.
   await service.methods.setJudokaClubs("admin@example.com", "J1", ["NANTES"]);
@@ -562,7 +551,7 @@ test("clubs can only be assigned to coaches, and only existing clubs", async () 
   );
   await service.methods.setJudokaClubs("admin@example.com", "J1", ["RENNES"], "RENNES");
   await service.methods.setJudokaClubs("admin@example.com", "J1", []);
-  assert.deepEqual(calls.slice(1), [
+  assert.deepEqual(calls, [
     ["setClubs", "J1", ["NANTES"], "NANTES"],
     ["setClubs", "J1", ["RENNES"], "RENNES"],
     ["setClubs", "J1", [], null]

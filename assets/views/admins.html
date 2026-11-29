@@ -54,32 +54,16 @@
                   </span>
                   <span v-if="managedUser.flag" class="admin-user-flag">{{ managedUser.flag }}</span>
                   <span v-if="managedUser.isCurrentUser" class="current-admin-note">Vous</span>
-                  <details v-else-if="!managedUser.isProtected && ((isGlobalAdmin && !managedUser.isAdmin) || managedUser.isCoach || managedUser.canBeCoach || (managedUser.canHaveClub && hasClubs))" class="page-menu card-menu">
+                  <details v-else-if="!managedUser.isProtected && ((isGlobalAdmin && !managedUser.isAdmin) || (managedUser.canHaveClub && hasClubs))" class="page-menu card-menu">
                     <summary class="icon-button" :aria-label="'Actions pour ' + managedUser.fullName" title="Actions">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
                     </summary>
                     <div class="page-menu-list" role="menu">
                       <button v-if="managedUser.canHaveClub && hasClubs" type="button" role="menuitem" :disabled="isSubmitting" @click="openUserClubChoice(managedUser.judokaId, managedUser.clubIds, managedUser.clubId); $event.target.closest('details').open = false">{{ isGlobalAdmin ? "Changer de club" : "Retirer de vos clubs" }}</button>
-                      <!-- ADMIN-1 : le rôle coach se donne et se retire ici, sans import CSV. -->
-                      <button v-if="managedUser.canBeCoach" type="button" role="menuitem" :disabled="isSubmitting" @click="openCoachClubChoice(managedUser.judokaId, managedUser.coachClubOptions.map((club) => club.clubId)); $event.target.closest('details').open = false">{{ managedUser.isCoach ? "Coacher un autre club" : "Nommer coach" }}</button>
-                      <button v-if="managedUser.isCoach" type="button" role="menuitem" :disabled="isSubmitting" @click="revokeCoachRole(managedUser.judokaId, managedUser.fullName)">Retirer le rôle coach</button>
                       <hr v-if="isGlobalAdmin && !managedUser.isAdmin" class="page-menu-separator">
                       <button v-if="isGlobalAdmin && !managedUser.isAdmin" type="button" role="menuitem" class="page-menu-danger" :disabled="isSubmitting" @click="deleteUser(managedUser.judokaId, managedUser.fullName)">Supprimer le compte…</button>
                     </div>
                   </details>
-                </div>
-                <!-- COACH-ROLE : on est coach parce qu'on coache un club ; le choix du club ouvre l'affectation. -->
-                <div v-if="coachingUserId === managedUser.judokaId" class="admin-user-club-choice" role="group" :aria-label="'Club à coacher par ' + managedUser.fullName">
-                  <label class="choice-label" :for="'coachClub-' + managedUser.judokaId">Club à coacher</label>
-                  <select :id="'coachClub-' + managedUser.judokaId" class="pick-select" :disabled="isSubmitting" v-model="coachClubDraft">
-                    <option value="">Choisissez un club</option>
-                    <option v-for="club in managedUser.coachClubOptions" :key="club.clubId" :value="club.clubId">{{ club.name }}</option>
-                  </select>
-                  <p class="field-hint">{{ managedUser.fullName }} sera coach de ce club et verra ses judokas.</p>
-                  <div class="admin-user-club-actions">
-                    <button class="button-secondary" type="button" @click="openCoachClubChoice(managedUser.judokaId)">Annuler</button>
-                    <button type="button" :disabled="isSubmitting || !coachClubDraft" @click="grantCoachRole(managedUser.judokaId, managedUser.fullName)">Nommer coach</button>
-                  </div>
                 </div>
                 <!-- CLUBADM-008 : un judoka est inscrit directement dans un seul club ; une autre structure
                      (pôle espoir…) s'ajoute par une demande acceptée, et se retire ici. -->
@@ -261,12 +245,20 @@
                       </span>
                     </div>
                     <p v-else class="field-hint">Aucun coach : personne ne suit encore ses judokas.</p>
-                    <div class="club-admin-add">
-                      <input type="email" :id="'clubCoachEmail-' + club.clubId" autocomplete="off" placeholder="E-mail d'un compte existant" :aria-label="'E-mail du nouveau coach de ' + club.name" :value="clubCoachEmailDrafts[club.clubId] || ''" @input="updateClubCoachEmail(club.clubId, $event.target.value)" @keyup.enter="addClubCoach(club.clubId)">
-                      <button type="button" class="button-secondary" :disabled="isSubmitting || !(clubCoachEmailDrafts[club.clubId] || '').trim()" @click="addClubCoach(club.clubId)">Ajouter</button>
+                    <div class="club-admin-add autocomplete-wrapper">
+                      <input type="search" :id="'clubCoachSearch-' + club.clubId" autocomplete="off" placeholder="Nom de famille" :aria-label="'Nommer coach de ' + club.name" :value="rightsTexts[club.clubId + ':coach'] || ''" @focus="openRightsSearch(club.clubId, 'coach')" @blur="closeRightsSearch(club.clubId, 'coach')" @input="updateRightsSearch(club.clubId, 'coach', $event.target.value)">
+                      <div v-if="rightsActiveKey === club.clubId + ':coach' && (rightsCandidates.length || rightsLoaded)" class="autocomplete-dropdown" role="listbox" :aria-label="'Comptes à nommer coach'">
+                        <div v-if="!rightsCandidates.length" class="autocomplete-empty">Aucun compte avec e-mail ne correspond</div>
+                        <button v-for="candidate in rightsCandidates" :key="candidate.judokaId" type="button" role="option" class="autocomplete-option" :disabled="isSubmitting" @mousedown.prevent @click="pickRightsCandidate(club.clubId, 'coach', candidate.judokaId)">
+                          <span class="autocomplete-option-copy">
+                            <strong>{{ candidate.fullName }}</strong>
+                            <span class="autocomplete-option-meta">{{ candidate.meta }}</span>
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
-                  <!-- CLUBADM-001 : les admins du club ; l'admin global les nomme et les retire. -->
+                  <!-- CLUBADM-001 / CLUBADM-010 : les admins du club ; l'admin global les nomme (par leur nom) et les retire. -->
                   <div v-if="isGlobalAdmin || club.admins.length" class="club-admins">
                     <p class="club-admins-title">Admins du club</p>
                     <div v-if="club.admins.length" class="competition-chip-list">
@@ -276,32 +268,20 @@
                       </span>
                     </div>
                     <p v-else class="field-hint">Aucun admin : seul l'admin global gère ce club.</p>
-                    <div v-if="isGlobalAdmin" class="club-admin-add">
-                      <input type="email" :id="'clubAdminEmail-' + club.clubId" autocomplete="off" placeholder="E-mail d'un compte existant" :aria-label="'E-mail du nouvel admin de ' + club.name" :value="clubAdminEmailDrafts[club.clubId] || ''" @input="updateClubAdminEmail(club.clubId, $event.target.value)" @keyup.enter="addClubAdmin(club.clubId)">
-                      <button type="button" class="button-secondary" :disabled="isSubmitting || !(clubAdminEmailDrafts[club.clubId] || '').trim()" @click="addClubAdmin(club.clubId)">Ajouter</button>
+                    <div v-if="isGlobalAdmin" class="club-admin-add autocomplete-wrapper">
+                      <input type="search" :id="'clubAdminSearch-' + club.clubId" autocomplete="off" placeholder="Nom de famille" :aria-label="'Nommer admin de ' + club.name" :value="rightsTexts[club.clubId + ':admin'] || ''" @focus="openRightsSearch(club.clubId, 'admin')" @blur="closeRightsSearch(club.clubId, 'admin')" @input="updateRightsSearch(club.clubId, 'admin', $event.target.value)">
+                      <div v-if="rightsActiveKey === club.clubId + ':admin' && (rightsCandidates.length || rightsLoaded)" class="autocomplete-dropdown" role="listbox" :aria-label="'Comptes à nommer admin du club'">
+                        <div v-if="!rightsCandidates.length" class="autocomplete-empty">Aucun compte avec e-mail ne correspond</div>
+                        <button v-for="candidate in rightsCandidates" :key="candidate.judokaId" type="button" role="option" class="autocomplete-option" :disabled="isSubmitting" @mousedown.prevent @click="pickRightsCandidate(club.clubId, 'admin', candidate.judokaId)">
+                          <span class="autocomplete-option-copy">
+                            <strong>{{ candidate.fullName }}</strong>
+                            <span class="autocomplete-option-meta">{{ candidate.meta }}</span>
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </template>
-              </article>
-            </div>
-          </div>
-          <div v-if="isGlobalAdmin && hasClubs && coachCards.length" id="coachClubsList" class="coach-clubs">
-            <h3 class="section-title">Clubs coachés</h3>
-            <div class="list">
-              <article v-for="coach in coachCards" :key="coach.judokaId" class="card admin-card">
-                <p class="card-title">{{ coach.fullName }}</p>
-                <!-- UIX-043 : les clubs coachés en pastilles ; un menu ne propose que les autres. -->
-                <div v-if="coach.clubIds.length" class="competition-chip-list">
-                  <span v-for="club in clubOptions.filter((option) => coach.clubIds.includes(option.clubId))" :key="club.clubId" class="competition-chip">
-                    {{ club.name }}
-                    <button type="button" class="competition-chip-remove" :aria-label="'Retirer ' + club.name + ' à ' + coach.fullName" :disabled="isSubmitting" @click="toggleCoachClub(coach.judokaId, club.clubId, false)">×</button>
-                  </span>
-                </div>
-                <p v-else class="field-hint">Aucun club coaché.</p>
-                <select v-if="coach.clubIds.length < clubOptions.length" class="pick-select" :aria-label="'Ajouter un club coaché par ' + coach.fullName" :disabled="isSubmitting" @change="toggleCoachClub(coach.judokaId, $event.target.value, true); $event.target.value = ''">
-                  <option value="">Ajouter un club…</option>
-                  <option v-for="club in clubOptions.filter((option) => !coach.clubIds.includes(option.clubId))" :key="club.clubId" :value="club.clubId">{{ club.name }}</option>
-                </select>
               </article>
             </div>
           </div>

@@ -2770,24 +2770,6 @@ test("ADMIN-ROLE : « Ajouter un admin » pose seulement l'indicateur d'admin gl
   assert.deepEqual(calls.updated, []);
 });
 
-test("COACH-ROLE : retirer le rôle coach retire tous ses clubs coachés", async () => {
-  const { service, calls } = coachRoleFixture();
-
-  const result = await service.methods.revokeCoachRole("admin@example.com", "COACH1");
-
-  assert.equal(result.success, true);
-  assert.deepEqual(calls.coachClubs, [["COACH1", []]]);
-  assert.deepEqual(calls.updated, []);
-  await assert.rejects(
-    () => service.methods.revokeCoachRole("admin@example.com", "JUDO1"),
-    /n'est pas coach/
-  );
-  await assert.rejects(
-    () => service.methods.revokeCoachRole("coach@example.com", "COACH1"),
-    /réservée aux admins/
-  );
-});
-
 test("getAdminsManagement lists pending invitations alongside registered users so invited parents stay visible", async () => {
   const { service } = createTestAdminService(
     {

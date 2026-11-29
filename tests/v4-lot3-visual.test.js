@@ -235,9 +235,19 @@ function adminScenario() {
       };
     }
     if (request.method === "getUsersPage") return page(users);
-    if (request.method === "addClubCoach")
+    // CLUBADM-010 : comptes proposés par nom ; deux homonymes se distinguent par leur club.
+    if (request.method === "getClubCandidates") {
+      if (request.args[2] === "zz") return { candidates: [] };
+      return {
+        candidates: [
+          { judokaId: "j-lea", fullName: "Léa Test", meta: "Judo Club Nantes · lea@example.com" },
+          { judokaId: "j-lea2", fullName: "Léa Test", meta: "Pôle Espoir · lea.t@example.com" }
+        ]
+      };
+    }
+    if (request.method === "grantCoachRole")
       return { success: true, message: "Coach de Judo Club Nantes." };
-    if (request.method === "listMembershipRequests") {
+    if (request.method === "getMembershipRequests") {
       return {
         requests: [
           {
@@ -319,19 +329,33 @@ for (const [name, viewport] of [
       const clubs = page.locator("#clubsList .admin-card");
       await expect(clubs).toHaveCount(2);
       await expect(clubs.first().locator(".row-meta")).toHaveText("2 judokas");
-      // CLUBADM-010 : les coachs du club et l'ajout par e-mail, sur la carte.
+      // CLUBADM-010 : les coachs du club, nommés en tapant leur nom de famille.
       const coachSection = clubs.first().locator(".club-coaches");
       await expect(coachSection.locator(".competition-chip")).toHaveText(["Tom Test ×"]);
       await expect(clubs.last().locator(".club-coaches .field-hint")).toHaveText(
         "Aucun coach : personne ne suit encore ses judokas."
       );
-      await expect(coachSection.getByRole("button", { name: "Ajouter" })).toBeDisabled();
-      await coachSection
-        .getByRole("textbox", { name: "E-mail du nouveau coach de Judo Club Nantes" })
-        .fill("lea@example.com");
-      await expect(coachSection.getByRole("button", { name: "Ajouter" })).toBeEnabled();
-      await coachSection.getByRole("button", { name: "Ajouter" }).click();
+      // Un admin du club se cherche aussi par son nom ; rien ne correspond, on le dit.
+      const adminSearch = clubs
+        .first()
+        .getByRole("searchbox", { name: "Nommer admin de Judo Club Nantes" });
+      await adminSearch.fill("zz");
+      await expect(clubs.first().locator(".autocomplete-empty")).toHaveText(
+        "Aucun compte avec e-mail ne correspond"
+      );
+      await adminSearch.fill("");
+      const coachSearch = coachSection.getByRole("searchbox", {
+        name: "Nommer coach de Judo Club Nantes"
+      });
+      await coachSearch.fill("test");
+      const options = coachSection.getByRole("option");
+      await expect(options).toHaveCount(2);
+      await expect(options.last()).toContainText("Pôle Espoir · lea.t@example.com");
+      await noOverflow(page);
+      await shot(page, "03a-autocompletion");
+      await options.first().click();
       await expect(page.locator(".toast")).toContainText("Coach de Judo Club Nantes.");
+      await expect(coachSearch).toHaveValue("");
       await page.getByRole("button", { name: "Fermer la notification" }).click();
       await expect(page.locator(".toast")).toBeHidden();
       await clubs.last().locator(".page-menu summary").click();

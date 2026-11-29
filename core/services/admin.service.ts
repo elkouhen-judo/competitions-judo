@@ -37,9 +37,8 @@ type AdminMethods = Pick<
   | "getUsersPage"
   | "grantAdminRole"
   | "grantCoachRole"
-  | "revokeCoachRole"
-  | "addClubCoach"
   | "removeClubCoach"
+  | "getClubCandidates"
   | "importUsersCsv"
   | "revokeAdminRole"
   | "saveJudokaInfo"
@@ -47,7 +46,7 @@ type AdminMethods = Pick<
 
 type AdminClubsRepository = Pick<
   ClubsRepository,
-  "listAll" | "listClubIdsByCoach" | "replaceCoachClubs" | "listCoachLinks"
+  "listAll" | "listClubIdsByCoach" | "replaceCoachClubs" | "listCoachLinks" | "listAdminLinks"
 >;
 
 /** CLUBADM-001 : l'admin global gère tout ; un admin de club, ses clubs seulement. */
@@ -1049,13 +1048,6 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
     return { success: true, message: `Coach de ${club.nom}.` };
   }
 
-  // CLUBADM-010 : depuis la carte du club, on nomme coach un compte par son e-mail.
-  async function addClubCoach(email: string, idClub: string, targetEmail: string) {
-    const target = await judokasRepository.getByEmail(normalizeEmail(targetEmail));
-    if (!target || !cleanText(target.email)) throw new Error("Aucun compte trouvé avec cet e-mail.");
-    return grantCoachRole(email, String(target.id_judoka), String(idClub || ""));
-  }
-
   // CLUBADM-010 : retirer un coach d'un club ne touche pas à ses autres clubs ; le rôle part
   // avec le dernier club coaché (base).
   async function removeClubCoach(email: string, idClub: string, idCoach: string) {
@@ -1085,40 +1077,60 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
     }
   }
 
-  // CLUBADM-004 : un admin de club retire seulement ses clubs ; le rôle part avec le dernier club coaché.
-  async function revokeClubCoachRole(scope: AccessScope, target: JudokaRow) {
-    // CLUBADM-009 : un admin de club ne touche pas aux droits d'un admin global.
-    if (createJudoka(toCanonicalJudoka(target)).isAdmin()) {
-      throw new Error("Ce compte est admin global : seul un admin global peut modifier ses droits.");
-    }
+  // CLUBADM-010 : candidats à nommer coach ou admin d'un club, par nom de famille (ou prénom).
+  // Admin global : tout compte avec e-mail ; admin de club : les personnes de ses clubs.
+  async function getClubCandidates(email: string, idClub: string, role: "coach" | "admin", query: string) {
+    const scope = await requireAccessManager(email);
+    const clubId = String(idClub || "").trim();
+    if (role === "admin" && !scope.isGlobalAdmin) throw new Error("Action réservée à l'admin global.");
+    if (!scope.isGlobalAdmin && !scope.clubIds.includes(clubId)) throw new Error("Club hors de vos clubs.");
     if (!clubsRepository) throw new Error("Gestion des clubs indisponible.");
-    const coachClubIds = await clubsRepository.listClubIdsByCoach(target.id_judoka);
-    if (!coachClubIds.some((id) => scope.clubIds.includes(String(id)))) {
-      throw new Error("Ce coach ne coache pas vos clubs.");
+    const words = foldName(query).split(/[\s,;]+/).filter(Boolean);
+    if (!words.length || words.join("").length < 2) return { candidates: [] };
+    let searchScope: { clubIds: string[]; judokaIds: string[] } | undefined;
+    if (!scope.isGlobalAdmin) {
+      const people = await loadClubPeople(scope.clubIds);
+      searchScope = { clubIds: scope.clubIds, judokaIds: [...people.parentIds, ...people.coachIds] };
     }
-    const remaining = coachClubIds.filter((id) => !scope.clubIds.includes(String(id)));
-    // COACH-ROLE : le rôle part avec le dernier club coaché (base).
-    await clubsRepository.replaceCoachClubs(target.id_judoka, remaining);
-    return {
-      success: true,
-      message: remaining.length ? "Ce coach ne coache plus votre club." : "Rôle coach retiré."
-    };
+    const [rows, clubs, coachLinks, adminLinks] = await Promise.all([
+      judokasRepository.searchAccountsByName({ words, scope: searchScope, limit: 40 }),
+      clubsRepository.listAll(),
+      clubsRepository.listCoachLinks(),
+      clubsRepository.listAdminLinks([clubId])
+    ]);
+    const taken = new Set(
+      (role === "coach"
+        ? coachLinks.filter((link) => String(link.id_club) === clubId).map((link) => link.id_coach)
+        : adminLinks.map((link) => link.id_admin)
+      ).map(String)
+    );
+    const clubName = (id: unknown) => clubs.find((club) => String(club.id_club) === String(id))?.nom || "";
+    const candidates = rows
+      .filter((row) => cleanText(row.email) && !taken.has(String(row.id_judoka)))
+      .filter((row) => {
+        const haystack = foldName(`${row.prenom} ${row.nom}`);
+        return words.every((word) => haystack.includes(word));
+      })
+      .slice(0, 8)
+      .map((row) => {
+        const clubNames = getJudokaClubIds(row).map(clubName).filter(Boolean);
+        const kind = String(row.profile_type || "").toUpperCase() === "PARENT" ? "Parent" : clubNames.join(", ") || "Sans club";
+        return {
+          judokaId: String(row.id_judoka),
+          fullName: [row.prenom, row.nom].map(cleanText).filter(Boolean).join(" "),
+          meta: `${kind} · ${cleanText(row.email)}`
+        };
+      });
+    return { candidates };
   }
 
-  async function revokeCoachRole(email: string, idJudoka: string) {
-    const scope = await requireAccessManager(email);
-    if (!idJudoka) throw new Error("Judoka obligatoire.");
-    const target = await userContextService.getJudokaById(idJudoka);
-    if (!target || String(target.role || "").toUpperCase() !== "COACH") {
-      throw new Error("Ce judoka n'est pas coach.");
-    }
-    if (!scope.isGlobalAdmin) {
-      return revokeClubCoachRole(scope, target);
-    }
-    if (!clubsRepository) throw new Error("Gestion des clubs indisponible.");
-    // COACH-ROLE : sans club coaché, la base retire le rôle. Le club du judoka et ses données restent.
-    await clubsRepository.replaceCoachClubs(idJudoka, []);
-    return { success: true, message: "Rôle coach retiré." };
+  function foldName(value: unknown): string {
+    return String(value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[-']/g, " ")
+      .trim();
   }
 
   async function revokeAdminRole(email: string, idJudoka: string) {
@@ -1247,9 +1259,8 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
       getUsersPage,
       grantAdminRole,
       grantCoachRole,
-      revokeCoachRole,
-      addClubCoach,
       removeClubCoach,
+      getClubCandidates,
       importUsersCsv,
       revokeAdminRole,
       saveJudokaInfo

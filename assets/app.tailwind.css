@@ -7163,8 +7163,7 @@
   #adminsView #adminsList > .list,
   #adminsView #clubsList > .list,
   #adminsView #accessInvitationsList > .list,
-  #adminsView #membershipRequestsList > .list,
-  #adminsView #coachClubsList > .list {
+  #adminsView #membershipRequestsList > .list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -7249,14 +7248,6 @@
     margin: 0 0 var(--space-4);
   }
 
-  #adminsView .coach-clubs {
-    margin-top: var(--space-5);
-  }
-
-  #adminsView #coachClubsList .admin-card {
-    display: grid;
-    gap: var(--space-2);
-  }
 }
 
 /* ── V4 lot 4 : écrans communs (UIX-049) ── */
@@ -7724,7 +7715,8 @@
 }
 
 @layer utilities {
-  /* CLUBADM-001 : le champ prend la place, le bouton garde sa taille. */
+  /* CLUBADM-010 : le champ « Nom de famille » prend toute la largeur ; les propositions
+     s'ouvrent juste dessous. */
   #adminsView .club-admin-add {
     align-items: center;
   }
@@ -7733,12 +7725,15 @@
     margin: 0;
   }
 
-  #adminsView .club-admin-add button {
-    flex: 0 0 auto;
-    width: auto;
-    min-height: var(--touch-min);
+  #adminsView .club-admin-add .autocomplete-dropdown {
+    top: calc(100% + var(--space-1));
+    left: 0;
+  }
+
+  #adminsView .club-admin-add .autocomplete-option {
+    width: 100%;
     margin: 0;
-    padding: 0 var(--space-4);
+    text-align: left;
   }
 }
 

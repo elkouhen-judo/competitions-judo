@@ -17,14 +17,13 @@ type ClubMethods = Pick<
   | "getClubsManagement"
   | "saveClub"
   | "deleteClub"
-  | "setCoachClubs"
   | "setJudokaClubs"
   | "addClubAdmin"
   | "removeClubAdmin"
   | "getMembershipRequestState"
   | "requestClubMembership"
   | "cancelClubMembershipRequest"
-  | "listMembershipRequests"
+  | "getMembershipRequests"
   | "decideMembershipRequest"
 >;
 
@@ -36,7 +35,7 @@ export interface ClubsServiceDeps {
   clubCompetitionsRepository: Pick<ClubCompetitionsRepository, "countByClub">;
   judokasRepository: Pick<
     JudokasRepository,
-    "getById" | "getByEmail" | "listByIds" | "listCoaches" | "countByClub" | "setClubs"
+    "getById" | "listByIds" | "listCoaches" | "countByClub" | "setClubs"
   >;
   userContextService: Pick<UserContextService, "getIdentity">;
   isAdmin: (user: ReturnType<typeof toCanonicalJudoka> | null | undefined) => boolean;
@@ -185,20 +184,6 @@ export default function createClubsService(deps: ClubsServiceDeps): ClubsService
     return { success: true, message: "Club supprimé." };
   }
 
-  async function setCoachClubs(email: string, idCoach: string, clubIds: string[]): Promise<OperationResult> {
-    await requireAdmin(email);
-    const coach = await judokasRepository.getById(String(idCoach || ""));
-    if (!coach || toCanonicalJudoka(coach).accessRole !== "COACH") {
-      throw new Error("Coach introuvable.");
-    }
-    const ids = [...new Set((clubIds || []).map((id) => String(id || "").trim()).filter(Boolean))];
-    for (const id of ids) {
-      await requireClub(id);
-    }
-    await clubsRepository.replaceCoachClubs(coach.id_judoka, ids);
-    return { success: true, message: "Clubs du coach mis à jour." };
-  }
-
   // CLUB-001 : les structures d'un judoka (club, pôle espoir…) et son club principal, choisi parmi elles.
   async function setJudokaClubs(
     email: string,
@@ -262,13 +247,16 @@ export default function createClubsService(deps: ClubsServiceDeps): ClubsService
     };
   }
 
-  // CLUBADM-001 : l'admin global nomme les admins d'un club, par l'e-mail de leur compte.
-  async function addClubAdmin(email: string, idClub: string, targetEmail: string): Promise<OperationResult> {
+  // CLUBADM-001 / CLUBADM-010 : l'admin global nomme les admins d'un club, choisis par leur nom.
+  async function addClubAdmin(email: string, idClub: string, idAdmin: string): Promise<OperationResult> {
     await requireAdmin(email);
     const club = await requireClub(idClub);
-    const target = await judokasRepository.getByEmail(String(targetEmail || "").trim().toLowerCase());
-    if (!target || !String(target.email || "").trim()) {
-      throw new Error("Aucun compte trouvé avec cet e-mail.");
+    const target = await judokasRepository.getById(String(idAdmin || ""));
+    if (!target) {
+      throw new Error("Compte introuvable.");
+    }
+    if (!String(target.email || "").trim()) {
+      throw new Error("Un admin de club doit avoir un e-mail de connexion.");
     }
     const links = await clubsRepository.listAdminLinks([club.id_club]);
     if (links.some((link) => String(link.id_admin) === String(target.id_judoka))) {
@@ -382,7 +370,7 @@ export default function createClubsService(deps: ClubsServiceDeps): ClubsService
   }
 
   // CLUBADM-008 : l'admin global décide toutes les demandes ; un admin de club, celles de ses clubs.
-  async function listMembershipRequests(email: string): Promise<{ requests: MembershipRequestItem[] }> {
+  async function getMembershipRequests(email: string): Promise<{ requests: MembershipRequestItem[] }> {
     const scope = await requireClubManager(email);
     const rows = await clubsRepository.listMembershipRequests(
       scope.isGlobalAdmin ? { status: "pending" } : { clubIds: scope.clubIds, status: "pending" }
@@ -449,12 +437,11 @@ export default function createClubsService(deps: ClubsServiceDeps): ClubsService
       getMembershipRequestState,
       requestClubMembership,
       cancelClubMembershipRequest,
-      listMembershipRequests,
+      getMembershipRequests,
       decideMembershipRequest,
       getClubsManagement,
       saveClub,
       deleteClub,
-      setCoachClubs,
       setJudokaClubs,
       addClubAdmin,
       removeClubAdmin
