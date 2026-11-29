@@ -276,6 +276,8 @@ export default function createJudokasRepository(deps: SupabaseRestDeps): Judokas
       const season = Number(options.seasonStartYear);
       if (!Number.isInteger(season)) throw new Error("Saison obligatoire pour le filtre « Non réinscrits ».");
       logicFilters.push(`or(saison_inscription.is.null,saison_inscription.lt.${season})`);
+      // AUTH-019b : un coach n'est jamais listé « Non réinscrit ».
+      filters.push("role=neq.COACH");
     }
     // Chaque mot de la recherche doit se trouver dans le nom, le prénom, l'e-mail ou le club (ADMIN-3).
     const words = String(options.search || "").replace(/[%_*]/g, " ").split(/\s+/).filter(Boolean);

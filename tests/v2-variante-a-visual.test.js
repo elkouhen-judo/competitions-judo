@@ -681,6 +681,93 @@ for (const [name, viewport] of [
   }
 }
 
+// ACCUEIL-2 / CLUB-010 : chaque carte d'enfant de « Ma famille » montre ses clubs.
+function familyClubsFixture() {
+  const fixture = parentFixture();
+  const tom = person("c-tom", "Tom", "Durand", { ageCategory: "Poussin", clubId: "", clubIds: [] });
+  fixture.judokas = [
+    fixture.user,
+    { ...hugo, clubIds: [CLUB.clubId, POLE.clubId] },
+    { ...lea, clubIds: [CLUB.clubId] },
+    tom
+  ];
+  fixture.clubNames = [CLUB, POLE];
+  return fixture;
+}
+
+// ROL-003 / AUTH-019b : un coach n'est jamais affiché « Non réinscrit ».
+function coachWithoutSeasonFixture() {
+  const self = person("coach-js", "Joris", "Test", {
+    accountEmail: "joris@example.com",
+    accessRole: "COACH",
+    registrationSeason: null
+  });
+  return {
+    user: self,
+    isCoach: true,
+    competitions: [],
+    clubCompetitions: [],
+    clubs: [CLUB],
+    clubNames: [CLUB],
+    judokas: [self]
+  };
+}
+
+for (const [name, viewport] of [
+  ["mobile", { width: 375, height: 812 }],
+  ["desktop", { width: 1440, height: 900 }]
+]) {
+  test(`ACCUEIL-2 : les cartes de « Ma famille » montrent les clubs sur ${name}`, async (t) => {
+    const page = await openAs(t, familyClubsFixture(), viewport);
+    const cards = page.locator("#homeChildPills [role='radio']");
+    await expect(cards).toHaveCount(3);
+    await page.waitForTimeout(300);
+    if (ASSERT) {
+      const clubsOf = (first) => cards.filter({ hasText: first }).locator(".child-card-clubs");
+      await expect(clubsOf("Hugo")).toHaveText("Judo Club Nantes · Pôle espoir - Pays de la Loire");
+      await expect(clubsOf("Léa")).toHaveText("Judo Club Nantes");
+      await expect(clubsOf("Tom")).toHaveCount(0);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      assert.ok(overflow <= 0, `débordement horizontal de ${overflow}px`);
+    }
+    await page.screenshot({
+      path: `output/playwright/famille-clubs-${SHOT}-${name}.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+  });
+
+  test(`AUTH-019b : un coach sans saison n'est pas « Non réinscrit » sur ${name}`, async (t) => {
+    const page = await openAs(t, coachWithoutSeasonFixture(), viewport);
+    // « Mon espace » : aucun avis de réinscription.
+    await page.locator("#userInfo").click();
+    await page.getByRole("menuitem", { name: "Mon espace" }).click();
+    await page.locator("#homeProfileLink").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    if (ASSERT) await expect(page.locator("#homeRegistrationNotice")).toHaveCount(0);
+    await page.screenshot({
+      path: `output/playwright/coach-saison-${SHOT}-${name}-01-mon-espace.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+    // Sa fiche : pas de badge « Non réinscrit ».
+    await page.locator("#homeProfileLink").click();
+    await page.locator("#judokaView").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    if (ASSERT) {
+      await expect(page.locator("#judokaProfileTitle")).toHaveText("Joris Test");
+      await expect(page.locator("#judokaHeroUnregistered")).toHaveCount(0);
+    }
+    await page.screenshot({
+      path: `output/playwright/coach-saison-${SHOT}-${name}-02-fiche.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+  });
+}
+
 test("V2 A : aucune fenêtre native du navigateur", () => {
   // Garde-fou : les nouveaux blocs n'appellent jamais alert/confirm/prompt (UIX-038).
   const sources = ["app-screen-home.ts", "app-screen-judoka.ts", "app-screen-admins.ts"].map(

@@ -6018,6 +6018,11 @@
     font-weight: var(--font-weight-regular);
   }
 
+  /* ACCUEIL-2 : un nom de club long passe à la ligne sans élargir la carte. */
+  .child-card-clubs {
+    overflow-wrap: anywhere;
+  }
+
   /* La prochaine compétition de l'enfant ou du judoka. */
   .next-card {
     display: flex;

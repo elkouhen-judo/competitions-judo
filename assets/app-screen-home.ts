@@ -54,6 +54,8 @@
     ageCategory: string;
     initials: string;
     meta: string;
+    /** ACCUEIL-2 : ses clubs, club principal en premier. */
+    clubs: string;
     beltBackground: string;
   }
 
@@ -430,6 +432,13 @@
     const filterJudokaId = window.Vue.computed(() => state.homeFilterJudokaId);
     const isSubmitting = window.Vue.computed(() => state.isSubmitting);
     const isHomeReady = window.Vue.computed(() => Boolean(state.currentUser));
+    // ACCUEIL-2 / CLUB-010 : les clubs d'un enfant, club principal en premier.
+    function getClubNamesOf(judoka: Judoka): string[] {
+      const known = [...(state.clubNames || []), ...state.clubs];
+      const ids = [String(judoka.clubId || ""), ...(judoka.clubIds || []).map(String)].filter(Boolean);
+      return [...new Set(ids)].map((id) => known.find((club) => club.clubId === id)?.name || "").filter(Boolean);
+    }
+
     const childOptions = window.Vue.computed((): HomeChildOption[] =>
       getChildren().map((child) => ({
         judokaId: String(child.judokaId || ""),
@@ -438,6 +447,7 @@
         ageCategory: cleanText(child.ageCategory),
         initials: ui.getJudokaInitials(child),
         meta: [cleanText(child.ageCategory), cleanText(child.beltColor)].filter(Boolean).join(" · "),
+        clubs: getClubNamesOf(child).join(" · "),
         beltBackground: ui.getBeltBackground(child.beltColor)
       }))
     );

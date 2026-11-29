@@ -179,6 +179,8 @@
   function isRegisteredForDate(judoka: Partial<Judoka> | null | undefined, dateValue: unknown) {
     const competitionSeason = getSeasonStartYear(dateValue);
     if (competitionSeason === null || !judoka || (judoka.profileType && judoka.profileType !== "JUDOKA")) return true;
+    // AUTH-019b : un coach n'est jamais affiché « Non réinscrit ».
+    if (judoka.accessRole === "COACH") return true;
     if (judoka.registrationSeason === undefined) return true;
     const season = Number(judoka.registrationSeason);
     if (judoka.registrationSeason === null || !Number.isInteger(season)) return false;

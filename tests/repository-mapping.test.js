@@ -914,7 +914,7 @@ test("ADMIN-2 : judokas repository filters judokas without club or not registere
     [
       "selectPage",
       "judokas",
-      `select=*&profile_type=eq.JUDOKA&and=(or(saison_inscription.is.null,saison_inscription.lt.2026))&${order}`,
+      `select=*&profile_type=eq.JUDOKA&role=neq.COACH&and=(or(saison_inscription.is.null,saison_inscription.lt.2026))&${order}`,
       10
     ]
   ]);
