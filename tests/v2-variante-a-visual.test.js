@@ -457,6 +457,13 @@ for (const [name, viewport] of [
 
   test(`V2 A : fiche judoka sur ${name}`, async (t) => {
     const page = await openAs(t, parentFixture(), viewport);
+    // Avant tout montage d'écran, les gabarits sont dans la page : aucun id n'y est en double.
+    const duplicateIdsAtLoad = await page.evaluate(() => {
+      const counts = {};
+      document.querySelectorAll("[id]").forEach((el) => (counts[el.id] = (counts[el.id] || 0) + 1));
+      return Object.keys(counts).filter((id) => counts[id] > 1);
+    });
+    assert.deepEqual(duplicateIdsAtLoad, []);
     await page.locator("#homeProfileLink").click();
     await page.locator("#judokaView").waitFor({ state: "visible" });
     await page.waitForTimeout(300);

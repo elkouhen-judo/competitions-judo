@@ -48,11 +48,11 @@
           </dl>
         </div>
 
-        <div v-if="membershipPending" id="judokaMembershipStatus" class="status-banner status-banner-info membership-status" role="status">
+        <div v-if="membershipPending" :id="'judokaMembershipStatus'" class="status-banner status-banner-info membership-status" role="status">
           <p>Demande pour {{ membershipPending.clubName }} en attente : un admin de cette structure l'acceptera ou la refusera.</p>
           <button type="button" class="button-secondary" :disabled="isSubmitting" @click="cancelMembershipRequest()">Annuler la demande</button>
         </div>
-        <p v-else-if="membershipRefused && !membershipChoosing" id="judokaMembershipStatus" class="status-banner status-banner-info membership-status" role="status">{{ membershipRefused.clubName }} a refusé la demande.</p>
+        <p v-else-if="membershipRefused && !membershipChoosing" :id="'judokaMembershipStatus'" class="status-banner status-banner-info membership-status" role="status">{{ membershipRefused.clubName }} a refusé la demande.</p>
         <div v-if="membershipChoosing" id="judokaMembershipChoice" class="card membership-choice">
           <label class="choice-label" for="judokaMembershipClub">Autre club ou structure</label>
           <select id="judokaMembershipClub" class="pick-select" :disabled="isSubmitting" v-model="membershipClubDraft">
