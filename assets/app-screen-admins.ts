@@ -47,7 +47,9 @@
       // E-mail saisi pour nommer un admin, par club.
       adminEmailDrafts: {} as Record<string, string>,
       // CLUBADM-010 : e-mail saisi pour nommer un coach, par club.
-      coachEmailDrafts: {} as Record<string, string>
+      coachEmailDrafts: {} as Record<string, string>,
+      // CLUBADM-008 : demandes de deuxième structure que l'appelant peut décider.
+      membershipRequests: [] as import("../core/types").MembershipRequestItem[]
     });
     const isGlobalAdmin = window.Vue.computed(() => clubsData.isGlobalAdmin);
     let adminsViewModel: (typeof defaultAdminsViewState) | null = null;
@@ -251,12 +253,19 @@
           updateClubAdminEmail,
           addClubCoach,
           removeClubCoach,
-          updateClubCoachEmail
+          updateClubCoachEmail,
+          decideMembershipRequest
         },
         {
           importSeasonOptions: window.Vue.computed(() => importSeasonOptions),
           adminTabs: window.Vue.computed(() => [
             { key: "users", label: "Utilisateurs" },
+            {
+              key: "requests",
+              label: clubsData.membershipRequests.length
+                ? `Demandes (${clubsData.membershipRequests.length})`
+                : "Demandes"
+            },
             { key: "clubs", label: "Clubs" },
             { key: "invitations", label: "Invitations" },
             { key: "import", label: "Import" }
@@ -293,6 +302,16 @@
           isGlobalAdmin,
           clubAdminEmailDrafts: window.Vue.computed(() => clubsData.adminEmailDrafts),
       clubCoachEmailDrafts: window.Vue.computed(() => clubsData.coachEmailDrafts),
+          membershipRequestCards: window.Vue.computed(() =>
+            clubsData.membershipRequests.map((request) => ({
+              ...request,
+              currentLabel: request.currentClubNames.length
+                ? `Inscrit à ${request.currentClubNames.join(", ")}`
+                : "Sans club",
+              requesterLabel: request.requestedByName ? `Demandé par ${request.requestedByName}` : "Demandé par le judoka",
+              dateLabel: formatRequestDate(request.createdAt)
+            }))
+          ),
           importClubName: window.Vue.computed(() => (clubOptions.value.length === 1 ? clubOptions.value[0].name : ""))
         }
       );
@@ -461,6 +480,7 @@
           clubsData.isGlobalAdmin = data.isGlobalAdmin !== false;
           // L'admin global garde ses onglets ; « Sans club » n'existe pas pour un admin de club.
           if (!clubsData.isGlobalAdmin && usersFilterState.value === "noClub") usersFilterState.value = "";
+          loadMembershipRequests();
           if (onLoaded) onLoaded();
         },
         showError
@@ -475,7 +495,8 @@
       | "addClubAdmin"
       | "removeClubAdmin"
       | "addClubCoach"
-      | "removeClubCoach";
+      | "removeClubCoach"
+      | "decideMembershipRequest";
     function runClubAction<M extends ClubActionMethod>(
       method: M,
       args: import("./types").RpcClientArgs<M>,
@@ -570,6 +591,41 @@
         danger: true
       });
       if (confirmed) runClubAction("removeClubAdmin", [clubId, judokaId]);
+    }
+
+    // CLUBADM-008 : demandes de deuxième structure ; l'admin global les voit toutes.
+    function loadMembershipRequests() {
+      app.runServer(
+        "listMembershipRequests",
+        [],
+        (data) => {
+          clubsData.membershipRequests = Array.isArray(data.requests) ? data.requests : [];
+        },
+        () => {
+          clubsData.membershipRequests = [];
+        }
+      );
+    }
+
+    function formatRequestDate(value: string): string {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "";
+      return `le ${date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`;
+    }
+
+    async function decideMembershipRequest(requestId: string, accept: boolean) {
+      const request = clubsData.membershipRequests.find((candidate) => candidate.requestId === requestId);
+      if (!request) return;
+      if (!accept) {
+        const confirmed = await notifications.confirmAction({
+          message: `Refuser que ${request.judokaName} rejoigne ${request.clubName} ?`,
+          confirmLabel: "Refuser",
+          cancelLabel: "Annuler",
+          danger: true
+        });
+        if (!confirmed) return;
+      }
+      runClubAction("decideMembershipRequest", [requestId, accept]);
     }
 
     // CLUBADM-010 : sur la carte du club, on nomme un coach par l'e-mail de son compte.

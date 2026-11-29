@@ -949,3 +949,44 @@ revoke all on table public.ffjudo_sync_runs from anon, authenticated;
 
 grant select, insert, update, delete on table public.ffjudo_events to service_role;
 grant select, insert, update, delete on table public.ffjudo_sync_runs to service_role;
+
+-- MEMB (CLUBADM-008) : demandes de deuxième appartenance. La famille demande une structure ;
+-- un admin de cette structure, ou l'admin global, accepte ou refuse. Une seule demande en
+-- attente par judoka.
+create table if not exists public.club_membership_requests (
+  id_request text primary key default gen_random_uuid()::text,
+  id_judoka text not null,
+  id_club text not null,
+  requested_by text not null,
+  status text not null default 'pending',
+  created_at timestamptz not null default now(),
+  decided_by text,
+  decided_at timestamptz,
+  constraint club_membership_requests_status_check
+    check (status in ('pending', 'accepted', 'refused', 'cancelled')),
+  constraint club_membership_requests_id_judoka_fkey
+    foreign key (id_judoka) references public.judokas (id_judoka)
+    on update cascade on delete cascade,
+  constraint club_membership_requests_id_club_fkey
+    foreign key (id_club) references public.clubs (id_club)
+    on update cascade on delete cascade
+);
+
+create unique index if not exists club_membership_requests_one_pending_idx
+  on public.club_membership_requests (id_judoka)
+  where status = 'pending';
+create index if not exists club_membership_requests_id_club_status_idx
+  on public.club_membership_requests (id_club, status);
+
+alter table public.club_membership_requests enable row level security;
+
+drop policy if exists "Service role access on club_membership_requests" on public.club_membership_requests;
+create policy "Service role access on club_membership_requests"
+on public.club_membership_requests
+for all
+to service_role
+using (true)
+with check (true);
+
+revoke all on table public.club_membership_requests from anon, authenticated;
+grant select, insert, update, delete on table public.club_membership_requests to service_role;

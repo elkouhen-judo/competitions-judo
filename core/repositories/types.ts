@@ -82,6 +82,18 @@ export interface ClubAdminRow {
   id_club: string;
 }
 
+/** CLUBADM-008 : demande de deuxième appartenance. */
+export interface MembershipRequestRow {
+  id_request: string;
+  id_judoka: string;
+  id_club: string;
+  requested_by: string;
+  status: "pending" | "accepted" | "refused" | "cancelled";
+  created_at: string;
+  decided_by?: string | null;
+  decided_at?: string | null;
+}
+
 export interface CompetitionRow {
   id_competition: string;
   id_judoka: string;

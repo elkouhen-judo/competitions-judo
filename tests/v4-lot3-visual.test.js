@@ -237,6 +237,25 @@ function adminScenario() {
     if (request.method === "getUsersPage") return page(users);
     if (request.method === "addClubCoach")
       return { success: true, message: "Coach de Judo Club Nantes." };
+    if (request.method === "listMembershipRequests") {
+      return {
+        requests: [
+          {
+            requestId: "REQ1",
+            judokaId: "j-lea",
+            judokaName: "Léa Test",
+            currentClubNames: ["Judo Club Nantes"],
+            clubId: "pole-espoir",
+            clubName: "Pôle Espoir",
+            requestedByName: "Max Test",
+            createdAt: "2026-11-27T09:00:00.000Z"
+          }
+        ]
+      };
+    }
+    if (request.method === "decideMembershipRequest") {
+      return { success: true, message: "Léa Test rejoint Pôle Espoir." };
+    }
     return null;
   };
 }
@@ -321,6 +340,24 @@ for (const [name, viewport] of [
       await noOverflow(page);
     }
     await shot(page, "03-clubs");
+    // CLUBADM-008 : les demandes de deuxième structure, avec leur nombre dans l'onglet.
+    await tabs.getByRole("button", { name: "Demandes (1)" }).click();
+    const requestCard = page.locator("#membershipRequestsList .membership-request");
+    await expect(requestCard).toHaveCount(1);
+    if (ASSERT) {
+      await expect(requestCard.locator(".row-title")).toHaveText("Léa Test");
+      await expect(requestCard).toContainText(
+        "Veut rejoindre Pôle Espoir · Inscrit à Judo Club Nantes"
+      );
+      await expect(requestCard).toContainText("Demandé par Max Test le 27 novembre");
+      await noOverflow(page);
+    }
+    await shot(page, "03b-demandes");
+    if (ASSERT) {
+      await requestCard.getByRole("button", { name: "Accepter" }).click();
+      await expect(page.locator(".toast")).toContainText("Léa Test rejoint Pôle Espoir.");
+      await page.getByRole("button", { name: "Fermer la notification" }).click();
+    }
     await tabs.getByRole("button", { name: "Invitations" }).click();
     await page.waitForTimeout(300);
     if (ASSERT) {

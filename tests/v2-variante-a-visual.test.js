@@ -1,3 +1,4 @@
+/* global document, window */
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -279,6 +280,7 @@ async function startServer(fixture) {
       req.on("end", () => {
         const request = JSON.parse(body || "{}");
         let result = null;
+        const custom = fixture.rpc ? fixture.rpc(request) : undefined;
         if (request.method === "getInitialData") {
           result = {
             isAdmin: false,
@@ -287,6 +289,8 @@ async function startServer(fixture) {
             combatRecords: {},
             ...fixture
           };
+        } else if (custom !== undefined) {
+          result = custom;
         } else if (request.method === "getJudokaProfile") {
           const target =
             fixture.judokas.find((j) => j.judokaId === request.args[0]) || fixture.user;
@@ -491,10 +495,85 @@ for (const [name, viewport] of [
   });
 }
 
+// CLUBADM-008 : le parent demande une deuxième structure depuis la fiche, puis l'annule.
+function membershipFixture() {
+  const fixture = parentFixture();
+  const calls = [];
+  let pending = null;
+  fixture.rpc = (request) => {
+    if (request.method === "getMembershipRequestState") {
+      return {
+        isFamily: true,
+        canRequest: !pending,
+        reason: "",
+        clubOptions: [{ clubId: "pole", name: "Pôle Espoir Pays de la Loire" }],
+        pending,
+        lastRefused: null
+      };
+    }
+    if (request.method === "requestClubMembership") {
+      calls.push(request.args);
+      pending = { requestId: "REQ1", clubName: "Pôle Espoir Pays de la Loire", createdAt: "" };
+      return { success: true, message: "Demande envoyée à Pôle Espoir Pays de la Loire." };
+    }
+    if (request.method === "cancelClubMembershipRequest") {
+      pending = null;
+      return { success: true, message: "Demande annulée." };
+    }
+    return undefined;
+  };
+  return { fixture, calls };
+}
+
+for (const [name, viewport] of [
+  ["mobile", { width: 375, height: 812 }],
+  ["desktop", { width: 1440, height: 900 }]
+]) {
+  test(`CLUBADM-008 : le parent demande un autre club depuis la fiche sur ${name}`, async (t) => {
+    const { fixture, calls } = membershipFixture();
+    const page = await openAs(t, fixture, viewport);
+    await page.locator("#homeProfileLink").click();
+    await page.locator("#judokaView").waitFor({ state: "visible" });
+    await page.locator("#judokaView .page-menu summary").click();
+    await page.getByRole("menuitem", { name: "Demander un autre club" }).click();
+    const choice = page.locator("#judokaMembershipChoice");
+    await expect(choice).toBeVisible();
+    await expect(choice.getByRole("button", { name: "Envoyer la demande" })).toBeDisabled();
+    await choice.getByLabel("Autre club ou structure").selectOption("pole");
+    await page.screenshot({
+      path: `output/playwright/membership-after-${name}-01-choix.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+    await choice.getByRole("button", { name: "Envoyer la demande" }).click();
+    const status = page.locator("#judokaMembershipStatus");
+    await expect(status).toContainText("Demande pour Pôle Espoir Pays de la Loire en attente");
+    await expect(choice).toBeHidden();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][1], "pole");
+    await page.getByRole("button", { name: "Fermer la notification" }).click();
+    await page.screenshot({
+      path: `output/playwright/membership-after-${name}-02-en-attente.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+    // En attente : le menu ne propose plus de nouvelle demande.
+    await page.locator("#judokaView .page-menu summary").click();
+    await expect(page.getByRole("menuitem", { name: "Demander un autre club" })).toHaveCount(0);
+    await page.locator("#judokaView .page-menu summary").click();
+    await status.getByRole("button", { name: "Annuler la demande" }).click();
+    await expect(status).toBeHidden();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    assert.ok(overflow <= 0, `débordement horizontal de ${overflow}px`);
+  });
+}
+
 test("V2 A : aucune fenêtre native du navigateur", () => {
   // Garde-fou : les nouveaux blocs n'appellent jamais alert/confirm/prompt (UIX-038).
-  const sources = ["app-screen-home.ts", "app-screen-judoka.ts"].map((file) =>
-    fs.readFileSync(path.join(root, "assets", file), "utf8")
+  const sources = ["app-screen-home.ts", "app-screen-judoka.ts", "app-screen-admins.ts"].map(
+    (file) => fs.readFileSync(path.join(root, "assets", file), "utf8")
   );
   for (const source of sources) assert.doesNotMatch(source, /\b(alert|confirm|prompt)\(/);
 });

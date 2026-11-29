@@ -173,7 +173,37 @@ function createRepositories(store) {
         : store.adminLinks.filter((link) => ids.includes(link.id_club)),
     addClubAdmin: async (idAdmin, idClub) => store.calls.push(["addClubAdmin", idAdmin, idClub]),
     removeClubAdmin: async (idAdmin, idClub) =>
-      store.calls.push(["removeClubAdmin", idAdmin, idClub])
+      store.calls.push(["removeClubAdmin", idAdmin, idClub]),
+    // CLUBADM-008 : demandes de deuxième appartenance, les plus récentes d'abord.
+    listMembershipRequests: async ({ judokaIds, clubIds, status }) =>
+      (store.requests || [])
+        .filter(
+          (row) =>
+            (!judokaIds || judokaIds.includes(row.id_judoka)) &&
+            (!clubIds || clubIds.includes(row.id_club)) &&
+            (!status || row.status === status)
+        )
+        .slice()
+        .reverse(),
+    getMembershipRequest: async (id) =>
+      (store.requests || []).find((row) => row.id_request === id) || null,
+    insertMembershipRequest: async (row) => {
+      store.requests = store.requests || [];
+      store.requests.push({
+        ...row,
+        id_request: `REQ${store.requests.length + 1}`,
+        status: "pending",
+        created_at: "2026-11-28T10:00:00.000Z"
+      });
+    },
+    closeMembershipRequest: async (id, patch) => {
+      const row = (store.requests || []).find(
+        (candidate) => candidate.id_request === id && candidate.status === "pending"
+      );
+      if (!row) return null;
+      Object.assign(row, patch);
+      return row;
+    }
   };
   const userContextService = {
     getCurrentUser: async (email) => byEmail(email),
@@ -640,4 +670,127 @@ test("COACH-ROLE : l'admin du club affecte comme coach un parent d'un judoka de 
     () => admin.grantCoachRole("ca@example.com", "N1", "REZE"),
     /hors de vos clubs/
   );
+});
+
+// CLUBADM-008 : un pôle sans admin, que la famille peut demander comme deuxième structure.
+function createMembershipServices() {
+  const store = createStore();
+  store.clubs.push({ id_club: "POLE", nom: "Pôle Espoir" });
+  return createServices(store);
+}
+
+test("CLUBADM-008 : le parent demande une deuxième structure pour son enfant, puis l'annule", async () => {
+  const { clubs, store } = createMembershipServices();
+  const state = await clubs.getMembershipRequestState("p1@example.com", "N2");
+  assert.equal(state.isFamily, true);
+  assert.equal(state.canRequest, true);
+  assert.deepEqual(
+    state.clubOptions.map((club) => club.clubId),
+    ["REZE", "POLE"]
+  );
+  const result = await clubs.requestClubMembership("p1@example.com", "N2", "POLE");
+  assert.match(result.message, /Demande envoyée à Pôle Espoir/);
+  assert.equal(store.requests[0].requested_by, "P1");
+  const pending = await clubs.getMembershipRequestState("p1@example.com", "N2");
+  assert.equal(pending.canRequest, false);
+  assert.equal(pending.pending.clubName, "Pôle Espoir");
+  await assert.rejects(
+    () => clubs.requestClubMembership("p1@example.com", "N2", "REZE"),
+    /déjà en attente/
+  );
+  await clubs.cancelClubMembershipRequest("p1@example.com", "N2");
+  assert.equal(store.requests[0].status, "cancelled");
+  assert.equal((await clubs.getMembershipRequestState("p1@example.com", "N2")).canRequest, true);
+  // Aucun club n'a été ajouté par la demande elle-même.
+  assert.deepEqual(
+    store.calls.filter(([name]) => name === "setClubs"),
+    []
+  );
+});
+
+test("CLUBADM-008 : seuls le judoka et ses parents demandent ; jamais sans club ni au-delà de deux", async () => {
+  const { clubs } = createMembershipServices();
+  // Un coach ou un admin de club n'est pas de la famille.
+  await assert.rejects(
+    () => clubs.requestClubMembership("c1@example.com", "N1", "POLE"),
+    /Seuls le judoka et ses parents/
+  );
+  await assert.rejects(
+    () => clubs.requestClubMembership("ca@example.com", "N1", "POLE"),
+    /Seuls le judoka et ses parents/
+  );
+  assert.equal((await clubs.getMembershipRequestState("c1@example.com", "N1")).isFamily, false);
+  // Le judoka lui-même peut demander.
+  await clubs.requestClubMembership("n1@example.com", "N1", "POLE");
+  // Sans club : la première inscription reste à un admin.
+  await assert.rejects(
+    () => clubs.requestClubMembership("s1@example.com", "S1", "POLE"),
+    /sans club est d'abord inscrit/
+  );
+  // Déjà deux structures (Rezé et Nantes).
+  await assert.rejects(
+    () => clubs.requestClubMembership("d1@example.com", "D1", "POLE"),
+    /déjà deux structures/
+  );
+  await assert.rejects(
+    () => clubs.requestClubMembership("p2@example.com", "R1", "REZE"),
+    /fait déjà partie de ce club/
+  );
+});
+
+test("CLUBADM-008 : l'admin de la structure demandée accepte ; le club principal ne change pas", async () => {
+  const { clubs, store } = createMembershipServices();
+  await clubs.requestClubMembership("p2@example.com", "R1", "NANTES");
+  // CA1 administre Nantes : il voit la demande, avec le club actuel et le parent demandeur.
+  const { requests } = await clubs.listMembershipRequests("ca@example.com");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].clubName, "Judo Club Nantes");
+  assert.deepEqual(requests[0].currentClubNames, ["Judo Club Rezé"]);
+  assert.equal(requests[0].requestedByName, "P2 Test");
+  const result = await clubs.decideMembershipRequest("ca@example.com", requests[0].requestId, true);
+  assert.match(result.message, /R1 Test rejoint Judo Club Nantes/);
+  assert.deepEqual(
+    store.calls.filter(([name]) => name === "setClubs"),
+    [["setClubs", "R1", ["REZE", "NANTES"], "REZE"]]
+  );
+  await assert.rejects(
+    () => clubs.decideMembershipRequest("ca@example.com", requests[0].requestId, false),
+    /n'est plus en attente/
+  );
+});
+
+test("CLUBADM-008 : un admin d'une autre structure ne décide pas ; l'admin global décide toutes les demandes", async () => {
+  const { clubs, store } = createMembershipServices();
+  await clubs.requestClubMembership("p1@example.com", "N2", "POLE");
+  // CA1 administre Nantes, pas le pôle : la demande ne lui est ni montrée ni décidable.
+  assert.deepEqual((await clubs.listMembershipRequests("ca@example.com")).requests, []);
+  await assert.rejects(
+    () => clubs.decideMembershipRequest("ca@example.com", "REQ1", true),
+    /hors de vos clubs/
+  );
+  await assert.rejects(() => clubs.listMembershipRequests("p1@example.com"), /réservée aux admins/);
+  const { requests } = await clubs.listMembershipRequests("admin@example.com");
+  assert.equal(requests.length, 1);
+  const result = await clubs.decideMembershipRequest("admin@example.com", "REQ1", false);
+  assert.equal(result.message, "Demande refusée.");
+  assert.deepEqual(
+    store.calls.filter(([name]) => name === "setClubs"),
+    []
+  );
+  const state = await clubs.getMembershipRequestState("p1@example.com", "N2");
+  assert.equal(state.lastRefused.clubName, "Pôle Espoir");
+  assert.equal(state.canRequest, true);
+});
+
+test("CLUBADM-008 : accepter revérifie la limite de deux structures", async () => {
+  const { clubs, store } = createMembershipServices();
+  await clubs.requestClubMembership("p2@example.com", "R1", "POLE");
+  // Entre-temps, un admin a inscrit R1 dans un deuxième club.
+  const r1 = store.judokas.find((row) => row.id_judoka === "R1");
+  r1.club_ids = ["REZE", "NANTES"];
+  await assert.rejects(
+    () => clubs.decideMembershipRequest("admin@example.com", "REQ1", true),
+    /déjà deux structures : refusez/
+  );
+  assert.equal(store.requests[0].status, "pending");
 });

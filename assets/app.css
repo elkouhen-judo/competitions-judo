@@ -7314,6 +7314,7 @@ html {
   #adminsView #adminsList > .list,
   #adminsView #clubsList > .list,
   #adminsView #accessInvitationsList > .list,
+  #adminsView #membershipRequestsList > .list,
   #adminsView #coachClubsList > .list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -7818,6 +7819,44 @@ html {
 
 #ffjudoAgendaView .agenda-search input {
   margin: 0;
+}
+
+/* CLUBADM-008 : état de la demande d'une deuxième structure, sous l'identité du judoka. */
+
+#judokaView .membership-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+#judokaView .membership-status p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+#judokaView .membership-status button {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+#judokaView .membership-choice {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+}
+
+#judokaView .membership-choice .card-actions {
+  margin: 0;
+}
+
+/* CLUBADM-008 : la liste des demandes respire sous son texte d'introduction. */
+
+#adminsView #membershipRequestsList {
+  margin-top: var(--space-3);
 }
 
 /* SHELL-3 : la police est servie par l'appli (woff2 variable), sans feuille tierce bloquante. */

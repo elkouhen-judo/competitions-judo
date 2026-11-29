@@ -1073,7 +1073,7 @@ export default function createAdminService(deps: AdminServiceDeps): AdminService
     if (!coachClubIds.includes(clubId)) throw new Error("Ce compte ne coache pas ce club.");
     const remaining = coachClubIds.filter((id) => id !== clubId);
     await clubsRepository.replaceCoachClubs(target.id_judoka, remaining);
-    return { success: true, message: remaining.length ? "Coach retiré de ce club." : "Coach retiré de ce club ; il ne coache plus aucun club." };
+    return { success: true, message: remaining.length ? "Coach retiré de ce club." : "Coach retiré de ce club ; ce compte ne coache plus aucun club." };
   }
 
   async function assertInClubPeople(scope: AccessScope, target: JudokaRow): Promise<void> {

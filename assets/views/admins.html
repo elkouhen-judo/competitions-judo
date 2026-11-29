@@ -180,6 +180,32 @@
         </template>
 
         </div>
+        <!-- CLUBADM-008 : demandes de deuxième structure ; un admin de la structure ou l'admin global décide. -->
+        <div v-show="adminTab === 'requests'" class="admin-tab-panel">
+        <div class="section">
+          <h3 class="section-title">Demandes d'un autre club</h3>
+          <p class="subtitle">Un judoka inscrit dans un club demande à rejoindre une deuxième structure (pôle espoir…). Son club actuel reste son club principal.</p>
+          <div id="membershipRequestsList">
+          <div v-if="!membershipRequestCards.length" class="empty-state">Aucune demande en attente.</div>
+          <div v-else class="list">
+            <article v-for="request in membershipRequestCards" :key="request.requestId" class="card admin-card membership-request">
+              <div class="admin-row">
+                <span class="row-avatar" aria-hidden="true">{{ getNameInitials(request.judokaName) }}</span>
+                <span class="row-copy">
+                  <span class="card-title row-title">{{ request.judokaName }}</span>
+                  <span class="row-meta">Veut rejoindre {{ request.clubName }} · {{ request.currentLabel }}</span>
+                  <span class="row-meta">{{ request.requesterLabel }} {{ request.dateLabel }}</span>
+                </span>
+              </div>
+              <div class="card-actions">
+                <button type="button" class="button-secondary" :disabled="isSubmitting" @click="decideMembershipRequest(request.requestId, false)">Refuser</button>
+                <button type="button" :disabled="isSubmitting" @click="decideMembershipRequest(request.requestId, true)">Accepter</button>
+              </div>
+            </article>
+          </div>
+          </div>
+        </div>
+        </div>
         <div v-show="adminTab === 'clubs'" class="admin-tab-panel">
         <div class="section" id="clubsSection">
           <div class="section-heading">

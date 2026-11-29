@@ -6,12 +6,14 @@
         <div class="page-title">
           <h2>Fiche judoka</h2>
         </div>
-        <details v-if="canEditJudokaInfo" class="page-menu">
+        <details v-if="canEditJudokaInfo || canRequestMembership" class="page-menu">
           <summary class="icon-button" aria-label="Actions sur la fiche" title="Actions">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
           </summary>
           <div class="page-menu-list" role="menu">
-            <button type="button" role="menuitem" @click="startProfileEdit()">Modifier le profil sportif</button>
+            <button v-if="canEditJudokaInfo" type="button" role="menuitem" @click="startProfileEdit()">Modifier le profil sportif</button>
+            <!-- CLUBADM-008 : la famille demande une deuxième structure ; un admin de cette structure décide. -->
+            <button v-if="canRequestMembership" type="button" role="menuitem" @click="startMembershipRequest()">Demander un autre club</button>
           </div>
         </details>
       </div>
@@ -44,6 +46,24 @@
             <div><dt>Poids</dt><dd>{{ heroWeightCategory || "—" }}</dd></div>
             <div><dt>Garde</dt><dd>{{ heroHandedness || "—" }}</dd></div>
           </dl>
+        </div>
+
+        <div v-if="membershipPending" id="judokaMembershipStatus" class="status-banner status-banner-info membership-status" role="status">
+          <p>Demande pour {{ membershipPending.clubName }} en attente : un admin de cette structure l'acceptera ou la refusera.</p>
+          <button type="button" class="button-secondary" :disabled="isSubmitting" @click="cancelMembershipRequest()">Annuler la demande</button>
+        </div>
+        <p v-else-if="membershipRefused && !membershipChoosing" id="judokaMembershipStatus" class="status-banner status-banner-info membership-status" role="status">{{ membershipRefused.clubName }} a refusé la demande.</p>
+        <div v-if="membershipChoosing" id="judokaMembershipChoice" class="card membership-choice">
+          <label class="choice-label" for="judokaMembershipClub">Autre club ou structure</label>
+          <select id="judokaMembershipClub" class="pick-select" :disabled="isSubmitting" v-model="membershipClubDraft">
+            <option value="">Choisissez une structure</option>
+            <option v-for="club in membershipClubOptions" :key="club.clubId" :value="club.clubId">{{ club.name }}</option>
+          </select>
+          <p class="field-hint">Le club actuel reste le club principal. Un admin de la structure choisie accepte ou refuse la demande.</p>
+          <div class="card-actions">
+            <button type="button" class="button-secondary" @click="cancelMembershipChoice()">Annuler</button>
+            <button type="button" :disabled="isSubmitting || !membershipClubDraft" @click="sendMembershipRequest()">Envoyer la demande</button>
+          </div>
         </div>
 
         <div id="judokaSeasonTabs" class="season-tabs" role="radiogroup" aria-label="Saison" @keydown="onChoiceKeydown">

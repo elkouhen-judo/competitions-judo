@@ -1,6 +1,7 @@
 (() => {
   type KirokuApp = import("./types").KirokuApp;
   type JudokaProfileViewModel = import("./types").JudokaProfileViewModel;
+  type MembershipRequestState = import("../core/types").MembershipRequestState;
 
   function createKirokuJudokaScreen(app: KirokuApp) {
     const { defaultListPageSize, state, ui, notifications } = app;
@@ -22,7 +23,11 @@
       yearInCategoryEditing: "",
       handednessEditing: "",
       viewedJudokaId: "",
-      profileEditing: false
+      profileEditing: false,
+      // CLUBADM-008 : demande de deuxième structure, vue par le judoka ou son parent.
+      membership: null as MembershipRequestState | null,
+      membershipChoosing: false,
+      membershipClubDraft: ""
     });
 
     function getCurrentSeasonStartYear() {
@@ -174,6 +179,10 @@
       () => state.isCoach || isOwnProfile.value || isManagedProfile.value
     );
     const isSubmitting = window.Vue.computed(() => state.isSubmitting);
+    const canRequestMembership = window.Vue.computed(() => Boolean(judokaLocalState.membership?.canRequest));
+    const membershipPending = window.Vue.computed(() => judokaLocalState.membership?.pending || null);
+    const membershipRefused = window.Vue.computed(() => judokaLocalState.membership?.lastRefused || null);
+    const membershipClubOptions = window.Vue.computed(() => judokaLocalState.membership?.clubOptions || []);
 
     // V2 A : la saison en contrôle segmenté, de la plus ancienne connue à la saison en cours.
     const seasonOptions = window.Vue.computed(() => {
@@ -211,6 +220,62 @@
           judokaLocalState.profileEditing = false;
           state.judokaCompetitionResultsCurrentPage = 1;
           showView("judokaView");
+          loadMembership(judokaLocalState.viewedJudokaId);
+        },
+        notifications.showError
+      );
+    }
+
+    // CLUBADM-008 : seuls le judoka et ses parents voient et font la demande d'une autre structure.
+    function loadMembership(judokaId: string) {
+      judokaLocalState.membership = null;
+      judokaLocalState.membershipChoosing = false;
+      judokaLocalState.membershipClubDraft = "";
+      const isSelf = String(state.currentUser?.judokaId || "") === String(judokaId);
+      const isChild = (state.childJudokaIds || []).map(String).includes(String(judokaId));
+      const isFamily = isSelf || isChild || (state.isParent && !state.isCoach);
+      if (!judokaId || !isFamily) return;
+      app.runServer(
+        "getMembershipRequestState",
+        [judokaId],
+        (data) => {
+          if (String(judokaLocalState.viewedJudokaId) === String(judokaId)) judokaLocalState.membership = data;
+        },
+        () => undefined
+      );
+    }
+
+    function startMembershipRequest() {
+      judokaLocalState.membershipChoosing = true;
+      judokaLocalState.membershipClubDraft = "";
+    }
+
+    function sendMembershipRequest() {
+      const judokaId = judokaLocalState.viewedJudokaId;
+      const clubId = judokaLocalState.membershipClubDraft;
+      if (!clubId) {
+        notifications.showError({ message: "Choisissez une structure." });
+        return;
+      }
+      app.runServer(
+        "requestClubMembership",
+        [judokaId, clubId],
+        (response) => {
+          notifications.showSuccess(response.message);
+          loadMembership(judokaId);
+        },
+        notifications.showError
+      );
+    }
+
+    function cancelMembershipRequest() {
+      const judokaId = judokaLocalState.viewedJudokaId;
+      app.runServer(
+        "cancelClubMembershipRequest",
+        [judokaId],
+        (response) => {
+          notifications.showSuccess(response.message);
+          loadMembership(judokaId);
         },
         notifications.showError
       );
@@ -282,6 +347,12 @@
             judokaLocalState.profileEditing = false;
           },
           selectSeason,
+          startMembershipRequest,
+          sendMembershipRequest,
+          cancelMembershipRequest,
+          cancelMembershipChoice: () => {
+            judokaLocalState.membershipChoosing = false;
+          },
           onChoiceKeydown: ui.onChoiceKeydown,
           showCompetitionResultsPreviousPage,
           showCompetitionResultsNextPage
@@ -320,6 +391,10 @@
           winShare,
           lossShare,
           canEditJudokaInfo,
+          canRequestMembership,
+          membershipPending,
+          membershipRefused,
+          membershipClubOptions,
           isManagedProfile,
           isOwnProfile,
           isSubmitting,

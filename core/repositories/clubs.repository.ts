@@ -1,5 +1,5 @@
 import { inFilter, uniqueIds } from "../shared/query";
-import type { ClubAdminRow, ClubRow, CoachClubRow, SupabaseRestDeps } from "./types";
+import type { ClubAdminRow, ClubRow, CoachClubRow, MembershipRequestRow, SupabaseRestDeps } from "./types";
 
 export interface ClubsRepository {
   listAll(): Promise<ClubRow[]>;
@@ -15,7 +15,22 @@ export interface ClubsRepository {
   listAdminLinks(clubIds?: string[]): Promise<ClubAdminRow[]>;
   addClubAdmin(idAdmin: string, idClub: string): Promise<void>;
   removeClubAdmin(idAdmin: string, idClub: string): Promise<void>;
+  /** CLUBADM-008 : demandes de deuxième appartenance, filtrées par judokas, clubs ou statut. */
+  listMembershipRequests(filter: {
+    judokaIds?: string[];
+    clubIds?: string[];
+    status?: MembershipRequestRow["status"];
+  }): Promise<MembershipRequestRow[]>;
+  getMembershipRequest(idRequest: string): Promise<MembershipRequestRow | null>;
+  insertMembershipRequest(row: Pick<MembershipRequestRow, "id_judoka" | "id_club" | "requested_by">): Promise<void>;
+  /** Décide une demande encore en attente ; null si elle ne l'est plus (décision concurrente). */
+  closeMembershipRequest(
+    idRequest: string,
+    patch: Pick<MembershipRequestRow, "status"> & { decided_by: string; decided_at: string }
+  ): Promise<MembershipRequestRow | null>;
 }
+
+const REQUEST_COLUMNS = "select=id_request,id_judoka,id_club,requested_by,status,created_at,decided_by,decided_at";
 
 export default function createClubsRepository(deps: SupabaseRestDeps): ClubsRepository {
   const { supabaseDelete, supabaseInsert, supabasePatch, supabaseSelect, supabaseSelectOne, eqFilter } = deps;
@@ -88,7 +103,56 @@ export default function createClubsRepository(deps: SupabaseRestDeps): ClubsRepo
     await supabaseDelete("club_admins", `${eqFilter("id_admin", idAdmin)}&${eqFilter("id_club", idClub)}`);
   }
 
+  async function listMembershipRequests(filter: {
+    judokaIds?: string[];
+    clubIds?: string[];
+    status?: MembershipRequestRow["status"];
+  }): Promise<MembershipRequestRow[]> {
+    const parts = [REQUEST_COLUMNS];
+    if (filter.judokaIds) {
+      const ids = uniqueIds(filter.judokaIds);
+      if (!ids.length) return [];
+      parts.push(inFilter("id_judoka", ids));
+    }
+    if (filter.clubIds) {
+      const ids = uniqueIds(filter.clubIds);
+      if (!ids.length) return [];
+      parts.push(inFilter("id_club", ids));
+    }
+    if (filter.status) parts.push(eqFilter("status", filter.status));
+    parts.push("order=created_at.desc");
+    return supabaseSelect<MembershipRequestRow>("club_membership_requests", parts.join("&"));
+  }
+
+  async function getMembershipRequest(idRequest: string): Promise<MembershipRequestRow | null> {
+    return supabaseSelectOne<MembershipRequestRow>(
+      "club_membership_requests",
+      `${REQUEST_COLUMNS}&${eqFilter("id_request", idRequest)}`
+    );
+  }
+
+  async function insertMembershipRequest(
+    row: Pick<MembershipRequestRow, "id_judoka" | "id_club" | "requested_by">
+  ): Promise<void> {
+    await supabaseInsert("club_membership_requests", { ...row, status: "pending" });
+  }
+
+  async function closeMembershipRequest(
+    idRequest: string,
+    patch: Pick<MembershipRequestRow, "status"> & { decided_by: string; decided_at: string }
+  ): Promise<MembershipRequestRow | null> {
+    return supabasePatch<MembershipRequestRow>(
+      "club_membership_requests",
+      `${eqFilter("id_request", idRequest)}&${eqFilter("status", "pending")}`,
+      patch
+    );
+  }
+
   return {
+    listMembershipRequests,
+    getMembershipRequest,
+    insertMembershipRequest,
+    closeMembershipRequest,
     listAdminLinks,
     addClubAdmin,
     removeClubAdmin,

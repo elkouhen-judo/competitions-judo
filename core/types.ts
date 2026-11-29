@@ -196,6 +196,31 @@ export interface ClubsManagement {
   isGlobalAdmin: boolean;
 }
 
+/** CLUBADM-008 : état de la deuxième appartenance d'un judoka, vu par sa famille. */
+export interface MembershipRequestState {
+  /** Vrai quand le judoka ou son parent peut demander une structure maintenant. */
+  canRequest: boolean;
+  /** Pourquoi la demande n'est pas possible (vide si elle l'est, ou si l'appelant n'est pas de la famille). */
+  reason: string;
+  /** Vrai pour le judoka lui-même et ses parents ; faux pour un coach ou un admin. */
+  isFamily: boolean;
+  clubOptions: { clubId: string; name: string }[];
+  pending: { requestId: string; clubName: string; createdAt: string } | null;
+  lastRefused: { clubName: string; decidedAt: string } | null;
+}
+
+/** CLUBADM-008 : demande en attente, vue par un admin qui peut la décider. */
+export interface MembershipRequestItem {
+  requestId: string;
+  judokaId: string;
+  judokaName: string;
+  currentClubNames: string[];
+  clubId: string;
+  clubName: string;
+  requestedByName: string;
+  createdAt: string;
+}
+
 export interface UserImportRowResult {
   row: number;
   name: string;
@@ -572,6 +597,16 @@ export interface RpcMethods {
   saveClub: (email: string, input: { clubId?: string; name?: string }) => Promise<OperationResult>;
   /** Supprime un club sans judoka, sans coach et sans compétition. Admin uniquement. */
   deleteClub: (email: string, idClub: string) => Promise<OperationResult>;
+  /** CLUBADM-008 : état de la deuxième appartenance d'un judoka (famille). */
+  getMembershipRequestState: (email: string, idJudoka: string) => Promise<MembershipRequestState>;
+  /** CLUBADM-008 : le judoka ou son parent demande une deuxième structure. */
+  requestClubMembership: (email: string, idJudoka: string, idClub: string) => Promise<OperationResult>;
+  /** CLUBADM-008 : la famille annule sa demande en attente. */
+  cancelClubMembershipRequest: (email: string, idJudoka: string) => Promise<OperationResult>;
+  /** CLUBADM-008 : demandes en attente que l'appelant peut décider (admin global : toutes). */
+  listMembershipRequests: (email: string) => Promise<{ requests: MembershipRequestItem[] }>;
+  /** CLUBADM-008 : accepte ou refuse une demande en attente. */
+  decideMembershipRequest: (email: string, idRequest: string, accept: boolean) => Promise<OperationResult>;
   /** Remplace la liste des clubs coachés par un coach. Admin uniquement. */
   setCoachClubs: (email: string, idCoach: string, clubIds: string[]) => Promise<OperationResult>;
   /** CLUB-001 : remplace les clubs d'un judoka et choisit son club principal (le premier par défaut). Admin uniquement. */
