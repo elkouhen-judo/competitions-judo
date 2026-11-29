@@ -758,7 +758,7 @@ test("CLUBADM-008 : seuls le judoka et ses parents demandent ; jamais sans club 
   // Déjà deux structures (Rezé et Nantes).
   await assert.rejects(
     () => clubs.requestClubMembership("d1@example.com", "D1", "POLE"),
-    /déjà deux structures/
+    /déjà rattaché à un autre club/
   );
   await assert.rejects(
     () => clubs.requestClubMembership("p2@example.com", "R1", "REZE"),

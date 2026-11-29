@@ -512,6 +512,7 @@ for (const [name, viewport] of [
 // CLUBADM-008 : le parent demande une deuxième structure depuis la fiche, puis l'annule.
 function membershipFixture() {
   const fixture = parentFixture();
+  fixture.clubNames = [CLUB];
   const calls = [];
   let pending = null;
   fixture.rpc = (request) => {
@@ -553,7 +554,8 @@ for (const [name, viewport] of [
     const choice = page.locator("#judokaMembershipChoice");
     await expect(choice).toBeVisible();
     await expect(choice.getByRole("button", { name: "Envoyer la demande" })).toBeDisabled();
-    await choice.getByLabel("Autre club ou structure").selectOption("pole");
+    await expect(choice).toContainText("Judo Club Nantes reste son club principal.");
+    await choice.getByLabel("Club ou pôle de rattachement").selectOption("pole");
     await page.screenshot({
       path: `output/playwright/membership-after-${name}-01-choix.png`,
       fullPage: true,
@@ -561,7 +563,9 @@ for (const [name, viewport] of [
     });
     await choice.getByRole("button", { name: "Envoyer la demande" }).click();
     const status = page.locator("#judokaMembershipStatus");
-    await expect(status).toContainText("Demande pour Pôle Espoir Pays de la Loire en attente");
+    await expect(status).toContainText(
+      "Demande de rattachement à Pôle Espoir Pays de la Loire en attente"
+    );
     await expect(choice).toBeHidden();
     assert.equal(calls.length, 1);
     assert.equal(calls[0][1], "pole");
@@ -611,7 +615,7 @@ const clubCases = [
   [
     "deux-clubs",
     [CLUB.clubId, POLE.clubId],
-    { canRequest: false, reason: "Ce judoka a déjà deux structures." }
+    { canRequest: false, reason: "Ce judoka est déjà rattaché à un autre club." }
   ],
   ["un-club", [CLUB.clubId], { canRequest: true, reason: "" }],
   [
@@ -640,11 +644,13 @@ for (const [name, viewport] of [
         const request = page.locator("#judokaRequestClub");
         const reason = page.locator("#judokaMembershipReason");
         // L'action n'est plus dans le menu « … ».
-        await expect(page.getByRole("menuitem", { name: "Demander un autre club" })).toHaveCount(0);
+        await expect(page.getByRole("menuitem", { name: "Demander un rattachement" })).toHaveCount(
+          0
+        );
         if (caseName === "deux-clubs") {
           await expect(subtitle).toHaveText(/^Judo Club Nantes · /);
           await expect(others).toHaveText("Aussi : Pôle espoir - Pays de la Loire");
-          await expect(reason).toHaveText("Ce judoka a déjà deux structures.");
+          await expect(reason).toHaveText("Ce judoka est déjà rattaché à un autre club.");
           await expect(request).toHaveCount(0);
         } else if (caseName === "un-club") {
           await expect(subtitle).toHaveText(/^Judo Club Nantes · /);

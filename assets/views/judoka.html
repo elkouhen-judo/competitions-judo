@@ -37,7 +37,7 @@
               <p v-if="profileSubtitle" id="judokaProfileSubtitle">{{ profileSubtitle }}</p>
               <!-- CLUB-010 : l'autre structure, puis la demande d'un autre club ou pourquoi elle est impossible. -->
               <p v-if="otherClubsLabel" id="judokaOtherClubs">{{ otherClubsLabel }}</p>
-              <button v-if="canRequestMembership && !membershipChoosing" id="judokaRequestClub" class="button-link" type="button" @click="startMembershipRequest()">Demander un autre club</button>
+              <button v-if="canRequestMembership && !membershipChoosing" id="judokaRequestClub" class="button-link" type="button" @click="startMembershipRequest()">Demander un rattachement</button>
               <p v-else-if="membershipReason" id="judokaMembershipReason" class="field-hint">{{ membershipReason }}</p>
               <span v-if="heroUnregistered" id="judokaHeroUnregistered" class="result-badge badge-unregistered">{{ heroUnregistered }}</span>
             </div>
@@ -51,17 +51,17 @@
         </div>
 
         <div v-if="membershipPending" :id="'judokaMembershipStatus'" class="status-banner status-banner-info membership-status" role="status">
-          <p>Demande pour {{ membershipPending.clubName }} en attente : un admin de cette structure l'acceptera ou la refusera.</p>
+          <p>Demande de rattachement à {{ membershipPending.clubName }} en attente : un admin de ce club l'acceptera ou la refusera.</p>
           <button type="button" class="button-secondary" :disabled="isSubmitting" @click="cancelMembershipRequest()">Annuler la demande</button>
         </div>
-        <p v-else-if="membershipRefused && !membershipChoosing" :id="'judokaMembershipStatus'" class="status-banner status-banner-info membership-status" role="status">{{ membershipRefused.clubName }} a refusé la demande.</p>
+        <p v-else-if="membershipRefused && !membershipChoosing" :id="'judokaMembershipStatus'" class="status-banner status-banner-info membership-status" role="status">{{ membershipRefused.clubName }} a refusé le rattachement.</p>
         <div v-if="membershipChoosing" id="judokaMembershipChoice" class="card membership-choice">
-          <label class="choice-label" for="judokaMembershipClub">Autre club ou structure</label>
+          <label class="choice-label" for="judokaMembershipClub">Club ou pôle de rattachement</label>
           <select id="judokaMembershipClub" class="pick-select" :disabled="isSubmitting" v-model="membershipClubDraft">
-            <option value="">Choisissez une structure</option>
+            <option value="">Choisissez un club ou un pôle</option>
             <option v-for="club in membershipClubOptions" :key="club.clubId" :value="club.clubId">{{ club.name }}</option>
           </select>
-          <p class="field-hint">Le club actuel reste le club principal. Un admin de la structure choisie accepte ou refuse la demande.</p>
+          <p class="field-hint">{{ mainClubName ? `${mainClubName} reste son club principal.` : "Son club actuel reste son club principal." }} Un admin du club choisi accepte ou refuse le rattachement.</p>
           <div class="card-actions">
             <button type="button" class="button-secondary" @click="cancelMembershipChoice()">Annuler</button>
             <button type="button" :disabled="isSubmitting || !membershipClubDraft" @click="sendMembershipRequest()">Envoyer la demande</button>

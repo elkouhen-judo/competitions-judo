@@ -303,7 +303,7 @@ export default function createClubsService(deps: ClubsServiceDeps): ClubsService
   function requestBlocker(judoka: JudokaRow): string {
     const clubIds = getJudokaClubIds(judoka);
     if (!clubIds.length) return "Un judoka sans club est d'abord inscrit par un admin de son club.";
-    if (clubIds.length >= MAX_STRUCTURES) return "Ce judoka a déjà deux structures.";
+    if (clubIds.length >= MAX_STRUCTURES) return "Ce judoka est déjà rattaché à un autre club.";
     return "";
   }
 

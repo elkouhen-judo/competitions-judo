@@ -111,6 +111,7 @@
     const profileSubtitle = window.Vue.computed(() =>
       [profileClubNames.value[0] || "", judokaProfile.value.profileSubtitle].filter(Boolean).join(" · ")
     );
+    const mainClubName = window.Vue.computed(() => profileClubNames.value[0] || "");
     const otherClubsLabel = window.Vue.computed(() => {
       const others = profileClubNames.value.slice(1);
       return others.length ? `Aussi : ${others.join(", ")}` : "";
@@ -268,7 +269,7 @@
       const judokaId = judokaLocalState.viewedJudokaId;
       const clubId = judokaLocalState.membershipClubDraft;
       if (!clubId) {
-        notifications.showError({ message: "Choisissez une structure." });
+        notifications.showError({ message: "Choisissez un club ou un pôle." });
         return;
       }
       app.runServer(
@@ -408,6 +409,7 @@
           canRequestMembership,
           membershipReason,
           otherClubsLabel,
+          mainClubName,
           membershipPending,
           membershipRefused,
           membershipClubOptions,
