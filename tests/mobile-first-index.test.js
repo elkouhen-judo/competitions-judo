@@ -79,9 +79,9 @@ test("initial data can reopen from a local offline snapshot", () => {
   assert.match(client, /hasLocalVercelSession/);
   assert.match(client, /if \(!app\.state\.isOnline && app\.loadCachedInitialData\(\)\)/);
   assert.match(client, /Hors connexion - données du/);
-  assert.match(bundle, /v-if="showOfflineStatus" class="offline-status"/);
+  assert.match(bundle, /v-if="showHeader && showOfflineStatus" class="offline-status"/);
   assert.match(css, /\.offline-status\s*\{/);
-  assert.match(css, /\.user-actions \.offline-status\s*\{/);
+  assert.match(css, /\.topbar > \.offline-status\s*\{/);
 });
 
 test("offline combat and ranking mutations queue as pending operations and sync on reconnect", () => {

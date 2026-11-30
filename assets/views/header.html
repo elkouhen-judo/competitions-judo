@@ -15,7 +15,6 @@
         </div>
       </div>
       <div v-if="showHeader" class="user-actions">
-        <div v-if="showOfflineStatus" class="offline-status" role="status">{{ offlineStatusText }}</div>
         <!-- NAV-4 : nom et un seul rôle ; les autres espaces et la déconnexion sont dans le menu. -->
         <details id="accountMenu" class="page-menu account-menu">
           <summary id="userInfo" class="user-pill" aria-label="Menu du compte">
@@ -40,4 +39,6 @@
           </div>
         </details>
       </div>
+      <!-- OFF-002 : l'état hors connexion a sa propre ligne, sous l'en-tête, pour ne jamais déborder. -->
+      <div v-if="showHeader && showOfflineStatus" class="offline-status" role="status">{{ offlineStatusText }}</div>
     </header>

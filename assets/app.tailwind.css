@@ -2053,10 +2053,6 @@
         flex-wrap: nowrap;
       }
 
-      .user-actions .offline-status {
-        flex: 0 0 auto;
-      }
-
       .panel {
         border: 1px solid var(--line);
         border-radius: var(--radius);
@@ -2332,11 +2328,6 @@
       gap: var(--space-2);
       width: 100%;
       min-width: 0;
-    }
-
-    .user-actions .offline-status {
-      flex: 1 0 100%;
-      justify-content: center;
     }
 
     .current-admin-note {
@@ -2773,16 +2764,19 @@
     background: var(--panel);
   }
 
-  .user-actions .offline-status {
-    flex: 0 0 auto;
+  /* OFF-002 : ligne pleine largeur sous l'en-tête ; le texte passe à la ligne sans déborder. */
+  .topbar > .offline-status {
+    grid-column: 1 / -1;
+    justify-content: center;
     height: auto;
     min-height: 36px;
-    max-width: 120px;
+    max-height: none;
     padding: var(--space-2) var(--space-3);
     border-color: var(--warning);
     border-radius: var(--radius);
     background: var(--warning-soft);
     color: var(--warning);
+    text-align: center;
     white-space: normal;
   }
 

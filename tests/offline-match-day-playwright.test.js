@@ -304,3 +304,52 @@ test("OFF-011 : une compétition dans deux jours n'est pas préchargée", async 
     );
   });
 });
+
+test("OFF-002 : la barre « Hors connexion » tient dans son cadre et ne recouvre pas l'en-tête, même à 320 px", async () => {
+  await withSetup({ role: "parent", competitionDate: localDate(5) }, async (browser, setup) => {
+    for (const width of [320, 375]) {
+      const context = await browser.newContext({ viewport: { width, height: 700 } });
+      await context.addInitScript(
+        (session) =>
+          window.localStorage.setItem("kiroku_supabase_session", JSON.stringify(session)),
+        {
+          access_token: tokenFor(setup.account.accountEmail),
+          refresh_token: "",
+          expires_at: Math.floor(Date.now() / 1000) + 3600
+        }
+      );
+      const page = await context.newPage();
+      await page.goto(setup.url);
+      await page.locator("#homeView").waitFor({ state: "visible" });
+      await page.waitForFunction(() => window.navigator.serviceWorker.controller !== null);
+      await context.setOffline(true);
+      await page.reload();
+      const status = page.locator(".offline-status");
+      await expect(status).toHaveText(/Hors connexion/);
+      const layout = await status.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const brand = window.document.querySelector(".brand").getBoundingClientRect();
+        const account = window.document.querySelector("#accountMenu").getBoundingClientRect();
+        const overlaps = (other) =>
+          box.left < other.right &&
+          box.right > other.left &&
+          box.top < other.bottom &&
+          box.bottom > other.top;
+        return {
+          overflows:
+            element.scrollHeight > element.clientHeight + 1 ||
+            element.scrollWidth > element.clientWidth + 1,
+          overlapsBrand: overlaps(brand),
+          overlapsAccount: overlaps(account),
+          inViewport: box.left >= 0 && box.right <= window.innerWidth
+        };
+      });
+      assert.deepEqual(
+        layout,
+        { overflows: false, overlapsBrand: false, overlapsAccount: false, inViewport: true },
+        `largeur ${width}`
+      );
+      await context.close();
+    }
+  });
+});
