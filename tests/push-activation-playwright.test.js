@@ -257,7 +257,7 @@ test(
       await page.locator("#homeView").waitFor({ state: "visible" });
       assert.equal(await page.evaluate(() => window.__pushFake.requestPermissionCalls), 0);
       await page.locator("#userInfo").click();
-      await expect(page.locator("#pushToggleButton")).toHaveText("Notifications : activer");
+      await expect(page.locator("#pushToggleButton")).toHaveText("Activer les notifications");
       await page.locator("#pushToggleButton").click();
       await expect.poll(() => methods(rpc).includes("subscribePush")).toBe(true);
       assert.equal(await page.evaluate(() => window.__pushFake.requestPermissionCalls), 1);
@@ -266,7 +266,7 @@ test(
         { endpoint: "https://push.example/device-1", keys: { p256dh: "P256", auth: "AUTH" } }
       ]);
       await page.locator("#userInfo").click();
-      await expect(page.locator("#pushToggleButton")).toHaveText("Notifications : activées");
+      await expect(page.locator("#pushToggleButton")).toHaveText("Désactiver les notifications");
     } finally {
       await browser.close();
       await close();
@@ -312,7 +312,7 @@ test("NOTIF : se déconnecter désabonne l'appareil", { skip: !ASSERT }, async (
   try {
     await page.locator("#homeView").waitFor({ state: "visible" });
     await page.locator("#userInfo").click();
-    await expect(page.locator("#pushToggleButton")).toHaveText("Notifications : activées");
+    await expect(page.locator("#pushToggleButton")).toHaveText("Désactiver les notifications");
     await page.locator("#logoutButton").click();
     await expect.poll(() => methods(rpc).includes("unsubscribePush")).toBe(true);
     const request = rpc.find((item) => item.method === "unsubscribePush");
@@ -365,6 +365,62 @@ test(
       );
       await page.locator("#competitionView").waitFor({ state: "visible" });
       await expect(page.locator("#competitionConvocation")).toBeVisible();
+    } finally {
+      await browser.close();
+      await close();
+    }
+  }
+);
+
+test(
+  "NOTIF-001 : une autorisation accordée hors d'Ayumi abonne l'appareil au retour, et le menu propose de désactiver",
+  { skip: !ASSERT },
+  async () => {
+    const browser = await chromium.launch({ headless: true });
+    const { page, rpc, close } = await openApp(browser);
+    try {
+      await page.locator("#homeView").waitFor({ state: "visible" });
+      await page.locator("#userInfo").click();
+      await expect(page.locator("#pushToggleButton")).toHaveText("Activer les notifications");
+      await page.locator("#userInfo").click();
+      // L'utilisateur autorise les notifications dans les réglages du téléphone, puis revient.
+      await page.evaluate(() => {
+        window.__pushFake.permission = "granted";
+        window.document.dispatchEvent(new window.Event("visibilitychange"));
+      });
+      await expect.poll(() => methods(rpc).includes("subscribePush")).toBe(true);
+      assert.equal(await page.evaluate(() => window.__pushFake.requestPermissionCalls), 0);
+      await page.locator("#userInfo").click();
+      await expect(page.locator("#pushToggleButton")).toHaveText("Désactiver les notifications");
+    } finally {
+      await browser.close();
+      await close();
+    }
+  }
+);
+
+test(
+  "NOTIF-001 : après « Désactiver les notifications », le retour au premier plan ne réabonne pas l'appareil",
+  { skip: !ASSERT },
+  async () => {
+    const browser = await chromium.launch({ headless: true });
+    const { page, rpc, close } = await openApp(browser, {
+      fakes: { browser: { permission: "granted", subscribed: true } }
+    });
+    try {
+      await page.locator("#homeView").waitFor({ state: "visible" });
+      await page.locator("#userInfo").click();
+      await page.locator("#pushToggleButton").click();
+      await expect.poll(() => page.evaluate(() => window.__pushFake.unsubscribeCalls)).toBe(1);
+      const subscribesBefore = rpc.filter((item) => item.method === "subscribePush").length;
+      await page.evaluate(() =>
+        window.document.dispatchEvent(new window.Event("visibilitychange"))
+      );
+      await page.waitForTimeout(500);
+      assert.equal(rpc.filter((item) => item.method === "subscribePush").length, subscribesBefore);
+      assert.equal(await page.evaluate(() => window.__pushFake.subscribeCalls), 0);
+      await page.locator("#userInfo").click();
+      await expect(page.locator("#pushToggleButton")).toHaveText("Activer les notifications");
     } finally {
       await browser.close();
       await close();

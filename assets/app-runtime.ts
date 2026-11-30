@@ -1607,9 +1607,9 @@ function createInitialState(): KirokuAppState {
     const pushStatus = window.Vue.reactive({ state: "unavailable" as PushState });
     const PUSH_MENU_LABELS: Record<PushState, string> = {
       unavailable: "",
-      "needs-install": "Notifications : activer",
-      off: "Notifications : activer",
-      on: "Notifications : activées",
+      "needs-install": "Activer les notifications",
+      off: "Activer les notifications",
+      on: "Désactiver les notifications",
       denied: "Notifications bloquées dans les réglages"
     };
 
@@ -1675,6 +1675,24 @@ function createInitialState(): KirokuAppState {
     } = data;
 
     const vapidPublicKey = String(runtimeConfig.vapidPublicKey || "");
+    // NOTIF-001 : « Désactiver » (ou la déconnexion) est retenu sur l'appareil ; seul « Activer »
+    // le lève. Sans lui, une autorisation encore accordée réabonnerait l'appareil au retour.
+    const pushOptOutStorageKey = "kiroku_push_opt_out";
+    function isPushOptedOut() {
+      try {
+        return localStorage.getItem(pushOptOutStorageKey) === "1";
+      } catch (_error) {
+        return false;
+      }
+    }
+    function setPushOptedOut(optedOut: boolean) {
+      try {
+        if (optedOut) localStorage.setItem(pushOptOutStorageKey, "1");
+        else localStorage.removeItem(pushOptOutStorageKey);
+      } catch (_error) {
+        // Sans stockage, le choix ne survit pas au lancement : rien de bloquant.
+      }
+    }
     const pushRpc: PushRpc = (method, args) =>
       new Promise((resolve, reject) => {
         runServer(method, args, resolve, reject);
@@ -1699,6 +1717,7 @@ function createInitialState(): KirokuAppState {
           });
           return;
         }
+        setPushOptedOut(false);
         try {
           pushStatus.state = await window.KirokuPush.enablePush(vapidPublicKey, pushRpc);
           if (pushStatus.state === "on") showSuccess("Notifications activées sur cet appareil.");
@@ -1708,6 +1727,7 @@ function createInitialState(): KirokuAppState {
         }
       },
       async disable() {
+        setPushOptedOut(true);
         try {
           await window.KirokuPush.disablePush(pushRpc);
         } catch (_error) {
@@ -1795,6 +1815,30 @@ function createInitialState(): KirokuAppState {
     setupNetworkStatus();
     setupHistoryNavigation();
     void push.refresh();
+    // NOTIF-001 : au retour au premier plan (réglages du téléphone), l'état est relu ; une
+    // autorisation accordée entre-temps abonne l'appareil sans redemander.
+    async function syncPushOnReturn() {
+      if (document.visibilityState !== "visible" || !vapidPublicKey) return;
+      await push.refresh();
+      if (
+        pushStatus.state === "off" &&
+        !isPushOptedOut() &&
+        state.currentUser &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        try {
+          pushStatus.state = await window.KirokuPush.resumePush(vapidPublicKey, pushRpc);
+        } catch (_error) {
+          await push.refresh();
+        }
+      }
+    }
+    document.addEventListener("visibilitychange", () => void syncPushOnReturn());
+    void navigator.permissions
+      ?.query({ name: "notifications" as PermissionName })
+      .then((status) => status.addEventListener("change", () => void syncPushOnReturn()))
+      .catch(() => undefined);
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
         const data = event.data as { type?: string; url?: string } | null;

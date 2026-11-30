@@ -40,10 +40,8 @@
     return subscription && Notification.permission === "granted" ? "on" : "off";
   }
 
-  // NOTIF-001 : appelée depuis un geste de l'utilisateur ; l'autorisation est demandée en premier.
-  async function enablePush(vapidPublicKey: string, rpc: PushRpc): Promise<PushState> {
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") return permission === "denied" ? "denied" : "off";
+  // Abonne l'appareil quand l'autorisation est déjà accordée (aucune demande à l'utilisateur).
+  async function subscribeGranted(vapidPublicKey: string, rpc: PushRpc): Promise<PushState> {
     const registration = await readyRegistration();
     if (!registration) throw new Error("Notifications indisponibles sur cet appareil.");
     const subscription =
@@ -57,6 +55,19 @@
       { endpoint: String(json.endpoint), keys: { p256dh: String(json.keys?.p256dh), auth: String(json.keys?.auth) } }
     ]);
     return "on";
+  }
+
+  // NOTIF-001 : appelée depuis un geste de l'utilisateur ; l'autorisation est demandée en premier.
+  async function enablePush(vapidPublicKey: string, rpc: PushRpc): Promise<PushState> {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return permission === "denied" ? "denied" : "off";
+    return subscribeGranted(vapidPublicKey, rpc);
+  }
+
+  // NOTIF-001 : autorisation accordée hors d'Ayumi (réglages du téléphone) : l'appareil est abonné au retour.
+  async function resumePush(vapidPublicKey: string, rpc: PushRpc): Promise<PushState> {
+    if (!("Notification" in window) || Notification.permission !== "granted") return getPushState(vapidPublicKey);
+    return subscribeGranted(vapidPublicKey, rpc);
   }
 
   // NOTIF-007 : l'appareil est désabonné localement d'abord ; le serveur est prévenu sans
@@ -87,5 +98,5 @@
     ]);
   }
 
-  window.KirokuPush = { getPushState, enablePush, disablePush, attachPush };
+  window.KirokuPush = { getPushState, enablePush, resumePush, disablePush, attachPush };
 })();

@@ -54,7 +54,7 @@ function renderAboutHtml() {
         <ol>
           <li>Touchez le bouton Partager (le carré avec une flèche vers le haut).</li>
           <li>Touchez « Sur l'écran d'accueil », puis « Ajouter ».</li>
-          <li>Ouvrez Ayumi depuis son icône, puis touchez « Notifications : activer » dans le menu du compte.</li>
+          <li>Ouvrez Ayumi depuis son icône, puis touchez « Activer les notifications » dans le menu du compte.</li>
         </ol>
         <p class="about-meta">iOS 16.4 au minimum. Dans Safari, sans l'icône, l'iPhone ne permet pas les notifications.</p>
       </section>
@@ -62,7 +62,7 @@ function renderAboutHtml() {
         <h2>Sur Android (Chrome)</h2>
         <ol>
           <li>Touchez le menu ⋮, puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).</li>
-          <li>Ouvrez Ayumi, puis touchez « Notifications : activer » dans le menu du compte.</li>
+          <li>Ouvrez Ayumi, puis touchez « Activer les notifications » dans le menu du compte.</li>
         </ol>
       </section>
     </div>

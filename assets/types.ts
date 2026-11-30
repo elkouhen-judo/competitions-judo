@@ -574,6 +574,7 @@ export type PushRpc = <M extends "subscribePush" | "unsubscribePush">(
 export interface PushApi {
   getPushState(vapidPublicKey: string): Promise<PushState>;
   enablePush(vapidPublicKey: string, rpc: PushRpc): Promise<PushState>;
+  resumePush(vapidPublicKey: string, rpc: PushRpc): Promise<PushState>;
   disablePush(rpc: PushRpc): Promise<void>;
   attachPush(rpc: PushRpc): Promise<void>;
 }
