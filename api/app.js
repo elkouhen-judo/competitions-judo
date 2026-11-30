@@ -109,6 +109,14 @@ function handler(req, res) {
     return;
   }
 
+  // PWA-1 : page publique « À propos d'Ayumi », sans fonction dédiée (limite du plan Hobby).
+  if (String(req.url || "").split("?")[0] === "/a-propos") {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    res.status(200).send(require("./_about").renderAboutHtml());
+    return;
+  }
+
   const html = renderIndexHtml();
   const configScript = `<script>
     window.KIROKU_RUNTIME_CONFIG = {

@@ -163,10 +163,6 @@ test("vercel config routes the app shell and rpc endpoint", () => {
     destination: "/api/privacy"
   });
   assert.deepEqual(vercel.rewrites[12], {
-    source: "/a-propos",
-    destination: "/api/about"
-  });
-  assert.deepEqual(vercel.rewrites[13], {
     source: "/(.*)",
     destination: "/api/app"
   });
@@ -1033,7 +1029,11 @@ test("the app ships its Ayumi icons for the browser tab and the home screen", ()
 });
 
 test("vercel runs the FFJDA agenda sync once a day", () => {
-  assert.deepEqual(vercel.crons, [{ path: "/api/ffjudo-sync", schedule: "0 4 * * 1" }]);
+  assert.deepEqual(vercel.crons, [
+    { path: "/api/ffjudo-sync", schedule: "0 4 * * 1" },
+    // NOTIF-011 : rappels J-5 et veille, 18 h à Paris l'hiver, 19 h l'été.
+    { path: "/api/convocation-reminders", schedule: "0 17 * * *" }
+  ]);
   assert.equal(vercel.functions["api/*.js"].maxDuration, 60);
   assert.ok(fs.existsSync(path.join(root, "api", "ffjudo-sync.js")));
 });
@@ -1083,10 +1083,19 @@ test("NOTIF : le service worker vise la fenêtre de l'application et refuse les 
 });
 
 test("vercel serves a public « À propos d'Ayumi » page explaining the name and how to install it", () => {
-  const rewrites = vercel.rewrites.map((rule) => `${rule.source}->${rule.destination}`);
-  assert.ok(rewrites.indexOf("/a-propos->/api/about") < rewrites.indexOf("/(.*)->/api/app"));
-  const aboutHandler = require(path.join(root, "api", "about.js"));
-  const about = aboutHandler.renderAboutHtml();
+  // PWA-1 : servie par la fonction de l'application (limite de 12 fonctions du plan Hobby).
+  let about = "";
+  appHandler(
+    { url: "/a-propos", headers: { host: "localhost:3100" } },
+    {
+      setHeader() {},
+      redirect() {},
+      status() {
+        return { send: (value) => (about = value) };
+      }
+    }
+  );
+  assert.ok(!fs.existsSync(path.join(root, "api", "about.js")));
   assert.match(about, /<h1>[^<]*Ayumi[^<]*<\/h1>/);
   assert.match(about, /歩み/);
   assert.match(about, /la marche, le cheminement/);
@@ -1099,4 +1108,39 @@ test("vercel serves a public « À propos d'Ayumi » page explaining the name an
 test("PWA-1 : l'écran de connexion et le menu du compte mènent à « À propos d'Ayumi »", () => {
   assert.match(html, /href="\/a-propos"[^>]*>Pourquoi installer Ayumi \?<\/a>/);
   assert.match(html, /id="aboutLink" href="\/a-propos" role="menuitem">À propos d'Ayumi<\/a>/);
+});
+
+test("NOTIF-011 : la route des rappels exige le secret de la tâche planifiée", async () => {
+  const { createConvocationRemindersHandler } = require(
+    path.join(root, "api", "convocation-reminders.js")
+  );
+  const runs = [];
+  const handler = createConvocationRemindersHandler({
+    getCronSecret: () => "secret-de-test",
+    sendReminders: async () => {
+      runs.push(1);
+      return { j5: 2, veille: 1, sent: 4 };
+    }
+  });
+  const response = () => ({
+    statusCode: 0,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    }
+  });
+  const refused = response();
+  await handler({ method: "GET", headers: { authorization: "Bearer autre" } }, refused);
+  assert.equal(refused.statusCode, 401);
+  assert.equal(runs.length, 0);
+  const accepted = response();
+  await handler({ method: "GET", headers: { authorization: "Bearer secret-de-test" } }, accepted);
+  assert.equal(accepted.statusCode, 200);
+  assert.deepEqual(accepted.body, { j5: 2, veille: 1, sent: 4 });
+  assert.equal(runs.length, 1);
 });

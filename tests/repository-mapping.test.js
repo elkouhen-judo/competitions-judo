@@ -1338,3 +1338,31 @@ test("NOTIF : le dépôt des abonnements push lit, réattribue et purge par appa
   assert.match(patchQuery, /^endpoint=in\.\(/);
   assert.match(String(patchPayload.last_success_at), /^\d{4}-\d{2}-\d{2}T/);
 });
+
+test("NOTIF-011 : le dépôt des compétitions lit les rappels à envoyer et note leur envoi", async () => {
+  const calls = [];
+  const repository = createCompetitionsRepository(createRepositoryDeps(calls));
+
+  await repository.listReminderCandidates("2026-12-12", "j5");
+  const [kind, table, query] = calls.pop();
+  assert.equal(kind, "select");
+  assert.equal(table, "competitions");
+  assert.match(query, /club_competitions\(lieu,date_limite_reponse\)/);
+  assert.match(query, /date=eq\.2026-12-12/);
+  assert.match(query, /club_competition_id=not\.is\.null/);
+  assert.match(query, /presence=neq\.ABSENT/);
+  assert.match(query, /rappel_j5_envoye_le=is\.null/);
+  assert.match(query, /order=id_competition\.asc/);
+
+  await repository.listReminderCandidates("2026-12-08", "veille");
+  assert.match(calls.pop()[2], /rappel_veille_envoye_le=is\.null/);
+
+  await repository.markRemindersSent([], "veille");
+  assert.equal(calls.length, 0);
+  await repository.markRemindersSent(["COMP1", "COMP2"], "veille");
+  const [patchKind, patchTable, patchQuery, payload] = calls.pop();
+  assert.equal(patchKind, "patch");
+  assert.equal(patchTable, "competitions");
+  assert.match(patchQuery, /^id_competition=in\.\(COMP1,COMP2\)$/);
+  assert.deepEqual(Object.keys(payload), ["rappel_veille_envoye_le"]);
+});

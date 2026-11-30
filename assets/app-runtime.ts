@@ -1338,7 +1338,7 @@ function createInitialState(): KirokuAppState {
         const cachedText = cachedDate
           ? `Hors connexion - données du ${cachedDate}`
           : "Hors connexion - données du dernier chargement";
-        return state.isOnline ? cachedText : `${cachedText} · modifications locales conservées`;
+        return cachedText;
       }
 
       if (!state.isOnline) {

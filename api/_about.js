@@ -1,4 +1,4 @@
-// PWA-1 : page publique « À propos d'Ayumi » : sens du nom, intérêt et installation de l'application.
+// PWA-1 : page publique (servie par api/app.js sur /a-propos) « À propos d'Ayumi » : sens du nom, intérêt et installation de l'application.
 function renderAboutHtml() {
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -99,10 +99,4 @@ function renderAboutHtml() {
 </html>`;
 }
 
-module.exports = function handler(_req, res) {
-  res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
-  res.status(200).send(renderAboutHtml());
-};
-
-module.exports.renderAboutHtml = renderAboutHtml;
+module.exports = { renderAboutHtml };

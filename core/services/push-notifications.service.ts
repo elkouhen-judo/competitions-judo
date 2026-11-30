@@ -1,5 +1,13 @@
 // NOTIF : abonnement des appareils et envoi Web Push des convocations.
-import { buildConvocationMessages, type ConvocationParticipation } from "../domain/notifications/convocation-notification";
+import {
+  buildConvocationMessages,
+  buildReminderMessages,
+  type ConvocationMessage,
+  type ConvocationParticipation,
+  type ReminderKind
+} from "../domain/notifications/convocation-notification";
+import type { CompetitionsRepository } from "../repositories/competitions.repository";
+import type { JudokasRepository } from "../repositories/judokas.repository";
 import type { ParentLinksRepository } from "../repositories/parent-links.repository";
 import type { PushSubscriptionsRepository } from "../repositories/push-subscriptions.repository";
 
@@ -17,6 +25,9 @@ export interface PushNotificationsServiceDeps {
   sendWebPush: SendWebPush | null;
   today: () => string;
   timeoutMs?: number;
+  /** NOTIF-011 : rappels J-5 et veille (tâche planifiée). */
+  competitionsRepository?: Pick<CompetitionsRepository, "listReminderCandidates" | "markRemindersSent">;
+  judokasRepository?: Pick<JudokasRepository, "listByIds">;
 }
 
 export interface ConvocationNotificationInput {
@@ -86,18 +97,19 @@ export default function createPushNotificationsService(deps: PushNotificationsSe
     return { success: true as const };
   }
 
-  async function deliver(input: ConvocationNotificationInput): Promise<void> {
-    if (!sendWebPush || !input.participations.length) {
-      return;
-    }
-    const links = await parentLinksRepository.listByChildren(input.participations.map((row) => row.judokaId));
+  async function parentIdsByChildOf(judokaIds: string[]): Promise<Record<string, string[]>> {
+    const links = await parentLinksRepository.listByChildren(judokaIds);
     const parentIdsByChild: Record<string, string[]> = {};
     links.forEach((link) => {
       (parentIdsByChild[String(link.id_judoka)] ||= []).push(String(link.id_parent));
     });
-    const messages = buildConvocationMessages({ ...input, parentIdsByChild, today: today() });
-    if (!messages.length) {
-      return;
+    return parentIdsByChild;
+  }
+
+  // Envoie chaque message sur chaque appareil de son destinataire ; renvoie le nombre d'envois réussis.
+  async function sendMessages(messages: ConvocationMessage[]): Promise<number> {
+    if (!sendWebPush || !messages.length) {
+      return 0;
     }
     const subscriptions = await pushSubscriptionsRepository.listByJudokaIds(
       messages.map((message) => message.recipientJudokaId)
@@ -124,6 +136,69 @@ export default function createPushNotificationsService(deps: PushNotificationsSe
     if (delivered.length) {
       await pushSubscriptionsRepository.markSuccess(delivered);
     }
+    return delivered.length;
+  }
+
+  async function deliver(input: ConvocationNotificationInput): Promise<void> {
+    if (!sendWebPush || !input.participations.length) {
+      return;
+    }
+    const parentIdsByChild = await parentIdsByChildOf(input.participations.map((row) => row.judokaId));
+    await sendMessages(buildConvocationMessages({ ...input, parentIdsByChild, today: today() }));
+  }
+
+  function addDays(isoDate: string, days: number): string {
+    const date = new Date(`${isoDate}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  }
+
+  // NOTIF-011 : tâche quotidienne ; chaque participation n'est rappelée qu'une fois par rappel.
+  async function sendReminders(): Promise<{ j5: number; veille: number; sent: number }> {
+    const report = { j5: 0, veille: 0, sent: 0 };
+    if (!sendWebPush || !deps.competitionsRepository || !deps.judokasRepository) {
+      return report;
+    }
+    const competitionsRepository = deps.competitionsRepository;
+    const judokasRepository = deps.judokasRepository;
+    const day = today();
+    const plan: [ReminderKind, number][] = [
+      ["j5", 5],
+      ["veille", 1]
+    ];
+    for (const [kind, offset] of plan) {
+      const candidates = await competitionsRepository.listReminderCandidates(addDays(day, offset), kind);
+      if (!candidates.length) continue;
+      const judokaIds = [...new Set(candidates.map((row) => String(row.id_judoka)))];
+      const [judokas, parentIdsByChild] = await Promise.all([
+        judokasRepository.listByIds(judokaIds),
+        parentIdsByChildOf(judokaIds)
+      ]);
+      const judokasById = new Map(judokas.map((row) => [String(row.id_judoka), row]));
+      const participations = candidates.map((row) => {
+        const judoka = judokasById.get(String(row.id_judoka));
+        const event = (row as { club_competitions?: { lieu?: string; date_limite_reponse?: string | null } }).club_competitions || {};
+        return {
+          competitionId: String(row.id_competition),
+          judokaId: String(row.id_judoka),
+          firstName: String(judoka?.prenom || ""),
+          gender: String(judoka?.genre || ""),
+          hasAccount: Boolean(judoka?.email),
+          presence: String(row.presence || ""),
+          competitionName: String(row.nom || ""),
+          competitionDate: String(row.date || ""),
+          responseDeadline: String(event.date_limite_reponse || ""),
+          place: String(event.lieu || "")
+        };
+      });
+      report.sent += await sendMessages(buildReminderMessages({ kind, participations, parentIdsByChild, today: day }));
+      await competitionsRepository.markRemindersSent(
+        candidates.map((row) => String(row.id_competition)),
+        kind
+      );
+      report[kind] = candidates.length;
+    }
+    return report;
   }
 
   // Plafond : l'enregistrement du coach n'attend jamais plus de `timeoutMs` ni n'échoue.
@@ -142,6 +217,7 @@ export default function createPushNotificationsService(deps: PushNotificationsSe
   return {
     methods: { subscribePush, unsubscribePush },
     notifyConvocations,
+    sendReminders,
     isEnabled: () => Boolean(sendWebPush)
   };
 }

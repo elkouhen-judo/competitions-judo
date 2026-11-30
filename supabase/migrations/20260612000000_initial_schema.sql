@@ -1019,3 +1019,8 @@ with check (true);
 
 revoke all on table public.push_subscriptions from anon, authenticated;
 grant select, insert, update, delete on table public.push_subscriptions to service_role;
+
+-- NOTIF-011 : rappels J-5 et veille, envoyés une seule fois par participation.
+alter table public.competitions
+  add column if not exists rappel_j5_envoye_le timestamptz,
+  add column if not exists rappel_veille_envoye_le timestamptz;

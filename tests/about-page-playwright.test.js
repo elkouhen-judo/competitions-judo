@@ -14,7 +14,7 @@ const ANDROID_UA =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
 async function startServer() {
-  const { renderAboutHtml } = require(path.join(root, "api", "about.js"));
+  const { renderAboutHtml } = require(path.join(root, "api", "_about.js"));
   const server = http.createServer((req, res) => {
     const pathname = req.url.split("?")[0];
     if (pathname === "/api/styles") {

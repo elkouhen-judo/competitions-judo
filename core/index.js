@@ -230,6 +230,8 @@ const vapidConfig = getVapidConfig();
 const pushNotificationsService = createPushNotificationsService({
   pushSubscriptionsRepository,
   parentLinksRepository,
+  competitionsRepository,
+  judokasRepository,
   userContextService,
   sendWebPush: vapidConfig
     ? async (subscription, payload) => {
@@ -513,6 +515,7 @@ const mcpServerService = createMcpServerService({
 module.exports = {
   getSupabaseConfig,
   getCronSecret,
+  sendConvocationReminders: () => pushNotificationsService.sendReminders(),
   ffjudoSyncService,
   methods,
   mcpAuthService,

@@ -79,6 +79,8 @@ test("initial data can reopen from a local offline snapshot", () => {
   assert.match(client, /hasLocalVercelSession/);
   assert.match(client, /if \(!app\.state\.isOnline && app\.loadCachedInitialData\(\)\)/);
   assert.match(client, /Hors connexion - données du/);
+  // OFF-002 : sans modification en attente, la barre ne prétend pas en conserver.
+  assert.doesNotMatch(client, /modifications locales conservées/);
   assert.match(bundle, /v-if="showHeader && showOfflineStatus" class="offline-status"/);
   assert.match(css, /\.offline-status\s*\{/);
   assert.match(css, /\.topbar > \.offline-status\s*\{/);

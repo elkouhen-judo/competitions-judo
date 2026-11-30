@@ -47,6 +47,10 @@ export interface CompetitionsRepository {
   update(idCompetition: string, competition: CompetitionModel): Promise<CompetitionRow | null>;
   updateCoachReview(idCompetition: string, review: string): Promise<CompetitionRow | null>;
   updatePresence(idCompetition: string, presence: string): Promise<CompetitionRow | null>;
+  /** NOTIF-011 : participations de compétitions club du jour donné, à rappeler (jamais « Absent »). */
+  listReminderCandidates(date: string, kind: "j5" | "veille"): Promise<CompetitionRow[]>;
+  /** NOTIF-011 : note l'envoi d'un rappel, pour ne jamais l'envoyer deux fois. */
+  markRemindersSent(competitionIds: string[], kind: "j5" | "veille"): Promise<void>;
   updateResult(
     idCompetition: string,
     finalization: CompetitionFinalization
@@ -322,6 +326,21 @@ export default function createCompetitionsRepository(
     );
   }
 
+  async function listReminderCandidates(date: string, kind: "j5" | "veille"): Promise<CompetitionRow[]> {
+    return supabaseSelect<CompetitionRow>(
+      "competitions",
+      `select=id_competition,id_judoka,nom,date,presence,club_competitions(lieu,date_limite_reponse)&${eqFilter("date", date)}&club_competition_id=not.is.null&presence=neq.ABSENT&rappel_${kind}_envoye_le=is.null&order=id_competition.asc`
+    );
+  }
+
+  async function markRemindersSent(competitionIds: string[], kind: "j5" | "veille"): Promise<void> {
+    const ids = uniqueIds(competitionIds);
+    if (!ids.length) return;
+    await supabasePatch("competitions", inFilter("id_competition", ids), {
+      [`rappel_${kind}_envoye_le`]: new Date().toISOString()
+    });
+  }
+
   // COMP-018 : les participations d'une compétition club à venir partent avec elle (combats en cascade).
   async function removeAllFromClubCompetition(idClubCompetition: string): Promise<void> {
     return supabaseDelete("competitions", eqFilter("club_competition_id", idClubCompetition));
@@ -336,6 +355,8 @@ export default function createCompetitionsRepository(
   }
 
   return {
+    listReminderCandidates,
+    markRemindersSent,
     detachAllFromClubCompetition,
     removeAllFromClubCompetition,
     existsForJudoka,

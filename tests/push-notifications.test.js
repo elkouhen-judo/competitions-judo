@@ -231,3 +231,99 @@ test("NOTIF : seuls les services de notification connus sont acceptés comme app
   }
   assert.equal(fakes.calls.upserts.length, 4);
 });
+
+function createReminderFakes({
+  candidates = { j5: [], veille: [] },
+  subscriptions = [],
+  parentLinks = []
+} = {}) {
+  const fakes = createFakes({ subscriptions, parentLinks });
+  const reminderCalls = { listed: [], marked: [] };
+  fakes.competitionsRepository = {
+    listReminderCandidates: async (date, kind) => {
+      reminderCalls.listed.push([date, kind]);
+      return candidates[kind];
+    },
+    markRemindersSent: async (ids, kind) => reminderCalls.marked.push([kind, ids])
+  };
+  fakes.judokasRepository = {
+    listByIds: async (ids) =>
+      ids.map((id) => ({
+        id_judoka: id,
+        prenom: id === "LEA" ? "Léa" : "Tom",
+        genre: id === "LEA" ? "Femme" : "Homme",
+        email: ""
+      }))
+  };
+  return { fakes, reminderCalls };
+}
+
+const CANDIDATE = {
+  id_competition: "COMP1",
+  id_judoka: "LEA",
+  nom: "Tournoi de Nantes",
+  date: "2026-12-12",
+  presence: "",
+  club_competitions: { lieu: "Gymnase du Breil", date_limite_reponse: "2026-12-10" }
+};
+
+test("NOTIF-011 : les rappels J-5 et veille partent puis sont notés, même sans appareil abonné", async () => {
+  const { fakes, reminderCalls } = createReminderFakes({
+    candidates: {
+      j5: [CANDIDATE],
+      veille: [
+        {
+          ...CANDIDATE,
+          id_competition: "COMP9",
+          id_judoka: "TOM",
+          date: "2026-12-08",
+          presence: "PRESENT"
+        }
+      ]
+    },
+    parentLinks: [
+      { id_parent: "P1", id_judoka: "LEA" },
+      { id_parent: "P2", id_judoka: "TOM" }
+    ],
+    subscriptions: [
+      { endpoint: "https://fcm.googleapis.com/fcm/send/a", id_judoka: "P1", p256dh: "K", auth: "A" }
+    ]
+  });
+  const sent = [];
+  const service = createPushNotificationsService({
+    ...fakes,
+    sendWebPush: async (subscription, payload) =>
+      sent.push([subscription.endpoint, payload.title, payload.body]),
+    today: () => "2026-12-07"
+  });
+  const report = await service.sendReminders();
+  assert.deepEqual(reminderCalls.listed, [
+    ["2026-12-12", "j5"],
+    ["2026-12-08", "veille"]
+  ]);
+  assert.deepEqual(sent, [
+    [
+      "https://fcm.googleapis.com/fcm/send/a",
+      "Rappel : Tournoi de Nantes, sam. 12 déc.",
+      "Confirmez la présence de Léa avant le 10 déc."
+    ]
+  ]);
+  assert.deepEqual(reminderCalls.marked, [
+    ["j5", ["COMP1"]],
+    ["veille", ["COMP9"]]
+  ]);
+  assert.deepEqual(report, { j5: 1, veille: 1, sent: 1 });
+});
+
+test("NOTIF-011 : sans clés VAPID, aucun rappel n'est lu ni noté", async () => {
+  const { fakes, reminderCalls } = createReminderFakes({
+    candidates: { j5: [CANDIDATE], veille: [] }
+  });
+  const service = createPushNotificationsService({
+    ...fakes,
+    sendWebPush: null,
+    today: () => "2026-12-07"
+  });
+  assert.deepEqual(await service.sendReminders(), { j5: 0, veille: 0, sent: 0 });
+  assert.deepEqual(reminderCalls, { listed: [], marked: [] });
+});

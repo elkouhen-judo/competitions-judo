@@ -346,3 +346,8 @@ test("supabase schema stores push subscriptions per account, server-side only", 
     /grant select, insert, update, delete on table public\.push_subscriptions to service_role/i
   );
 });
+
+test("NOTIF-011 : chaque participation retient l'envoi de ses rappels J-5 et veille", () => {
+  assert.match(schema, /add column if not exists rappel_j5_envoye_le timestamptz/i);
+  assert.match(schema, /add column if not exists rappel_veille_envoye_le timestamptz/i);
+});
