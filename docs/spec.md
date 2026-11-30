@@ -352,6 +352,7 @@ This specification does not define:
 - **OFF-008**: Pending offline operations shall be summarized in one global synchronization status until they are synchronized, rejected, cancelled, or corrected by the user.
 - **OFF-009**: If a pending offline operation is rejected during synchronization because permissions, validation rules, or source data changed, the global status and notification shall expose an actionable error instead of silently discarding the operation.
 - **OFF-010**: When a new version of the application takes over within the first seconds after opening (a deployment), the page reloads once to use it. Later, nothing reloads under the user's fingers: the new version is used at the next opening.
+- **OFF-011**: Offline use targets competition day. When fresh data loads with a connection, the application keeps locally, once per launch, the competitions dated today or tomorrow: each competition detail with its combats, the opponents already entered for each judoka, and for a `COACH` each club competition detail. A club competition already opened stays readable offline. When the phone believes it is connected but the network does not answer (or answers too slowly), these reads come from the local copy instead of failing. The browser is asked to keep this data (persistent storage). Logging out erases it. OFF-003 is unchanged.
 
 ### 3.10 Coach dashboard rules
 

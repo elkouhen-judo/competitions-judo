@@ -80,6 +80,8 @@ function createInitialState(): KirokuAppState {
   const initialDataCachePrefix = "kiroku_initial_data:";
   const lastInitialDataCacheKey = "kiroku_initial_data:last";
   const competitionDetailCachePrefix = "kiroku_competition_detail:";
+  // OFF-011 : la compétition club du jour J reste lisible hors connexion.
+  const clubCompetitionDetailCachePrefix = "kiroku_club_competition_detail:";
   const judokaProfileCachePrefix = "kiroku_judoka_profile:";
   const seasonCachePrefix = "kiroku_season:";
   const combatSuggestionsCachePrefix = "kiroku_combat_suggestions:";
@@ -641,6 +643,8 @@ function createInitialState(): KirokuAppState {
 
           if (String(method) === "getCompetitionDetail") {
             saveCompetitionDetailCache(getCurrentUserEmailKey(), payload.result as unknown as CompetitionDetail);
+          } else if (String(method) === "getClubCompetitionDetail") {
+            saveClubCompetitionDetailCache(getCurrentUserEmailKey(), String(args[0] || ""), payload.result);
           } else if (String(method) === "getSeasonCompetitions") {
             saveSeasonCache(getCurrentUserEmailKey(), payload.result as unknown as SeasonCompetitions);
           } else if (String(method) === "getCombatSuggestions") {
@@ -683,6 +687,9 @@ function createInitialState(): KirokuAppState {
           ) {
             clearVercelSession();
             getLoginScreen().showInvitationRequired();
+            return;
+          } else if (isNetworkFailure(error) && CACHED_READ_METHODS.has(String(method))) {
+            handleOfflineRequest(method, args, success, failure);
             return;
           }
           failure ? failure(error) : showError(error);
@@ -731,14 +738,30 @@ function createInitialState(): KirokuAppState {
           signal: controller.signal
         });
       } catch (error) {
-        if (error && typeof error === "object" && "name" in error && error.name === "AbortError") {
-          throw new Error("Réseau trop lent. Vérifiez la connexion et réessayez.");
-        }
-
-        throw error;
+        // OFF-011 : réseau absent ou trop lent alors que le téléphone se croit connecté.
+        const networkError =
+          error && typeof error === "object" && "name" in error && error.name === "AbortError"
+            ? new Error("Réseau trop lent. Vérifiez la connexion et réessayez.")
+            : error instanceof Error
+              ? error
+              : new Error(String(error));
+        throw Object.assign(networkError, { isNetworkFailure: true });
       } finally {
         window.clearTimeout(timeout);
       }
+    }
+
+    // OFF-011 : lectures servies par le cache local quand le réseau ne répond pas.
+    const CACHED_READ_METHODS = new Set([
+      "getCompetitionDetail",
+      "getClubCompetitionDetail",
+      "getSeasonCompetitions",
+      "getCombatSuggestions",
+      "getJudokaProfile"
+    ]);
+
+    function isNetworkFailure(error: unknown): boolean {
+      return Boolean(error && typeof error === "object" && (error as { isNetworkFailure?: boolean }).isNetworkFailure);
     }
 
     function isSessionAuthError(message: string) {
@@ -844,6 +867,30 @@ function createInitialState(): KirokuAppState {
 
       try {
         return JSON.parse(localStorage.getItem(key) || "null") as CompetitionDetail | null;
+      } catch (_error) {
+        return null;
+      }
+    }
+
+    function getClubCompetitionDetailCacheKey(email: string, clubCompetitionId: string) {
+      return email && clubCompetitionId ? `${clubCompetitionDetailCachePrefix}${email}:${clubCompetitionId}` : "";
+    }
+
+    function saveClubCompetitionDetailCache(email: string, clubCompetitionId: string, data: unknown) {
+      const key = getClubCompetitionDetailCacheKey(email, clubCompetitionId);
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify(data));
+      } catch (_error) {
+        // Cache storage is opportunistic; connected usage must keep working without it.
+      }
+    }
+
+    function readClubCompetitionDetailCache(email: string, clubCompetitionId: string) {
+      const key = getClubCompetitionDetailCacheKey(email, clubCompetitionId);
+      if (!key) return null;
+      try {
+        return JSON.parse(localStorage.getItem(key) || "null");
       } catch (_error) {
         return null;
       }
@@ -1071,6 +1118,12 @@ function createInitialState(): KirokuAppState {
         const cached = readCompetitionDetailCache(getCurrentUserEmailKey(), competitionId);
         if (cached) {
           success?.(cached as unknown as RpcClientResult<M>);
+          return;
+        }
+      } else if (methodName === "getClubCompetitionDetail") {
+        const cached = readClubCompetitionDetailCache(getCurrentUserEmailKey(), String(methodArgs[0] || ""));
+        if (cached) {
+          success?.(cached as RpcClientResult<M>);
           return;
         }
       } else if (methodName === "getSeasonCompetitions") {
@@ -1672,6 +1725,37 @@ function createInitialState(): KirokuAppState {
         pushAttached = true;
         void window.KirokuPush.attachPush(pushRpc).catch(() => undefined);
       }
+      prefetchMatchDay();
+    }
+
+    // OFF-011 : le jour J se passe souvent sans réseau. Avec des données fraîches, les
+    // compétitions du jour et du lendemain sont mises en cache, une fois par lancement.
+    let matchDayPrefetched = false;
+    function prefetchMatchDay() {
+      if (matchDayPrefetched || !state.isOnline) return;
+      matchDayPrefetched = true;
+      void navigator.storage?.persist?.().catch(() => false);
+      const today = ui.getCurrentLocalDate();
+      const next = new Date(`${today}T12:00:00`);
+      next.setDate(next.getDate() + 1);
+      const pad = (value: number) => String(value).padStart(2, "0");
+      const tomorrow = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
+      const isMatchDay = (date: unknown) => String(date || "") === today || String(date || "") === tomorrow;
+      const ignore = () => undefined;
+      const competitions = state.competitions.filter((competition) => isMatchDay(competition.competitionDate));
+      competitions.forEach((competition) =>
+        runServer("getCompetitionDetail", [String(competition.competitionId)], ignore, ignore)
+      );
+      [...new Set(competitions.map((competition) => String(competition.ownerJudokaId || "")).filter(Boolean))].forEach(
+        (judokaId) => runServer("getCombatSuggestions", [judokaId], ignore, ignore)
+      );
+      if (state.isCoach) {
+        state.clubCompetitions
+          .filter((clubCompetition) => isMatchDay(clubCompetition.competitionDate))
+          .forEach((clubCompetition) =>
+            runServer("getClubCompetitionDetail", [String(clubCompetition.clubCompetitionId)], ignore, ignore)
+          );
+      }
     }
 
     const app: KirokuApp = {
@@ -1742,6 +1826,7 @@ function createInitialState(): KirokuAppState {
       const prefixes = [
         initialDataCachePrefix,
         competitionDetailCachePrefix,
+        clubCompetitionDetailCachePrefix,
         judokaProfileCachePrefix,
         seasonCachePrefix,
         combatSuggestionsCachePrefix,
