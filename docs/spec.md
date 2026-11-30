@@ -180,6 +180,7 @@ This specification does not define:
 - **NOTIF-006**: On iPhone, notifications require Ayumi added to the home screen. Before that, « Notifications : activer » explains how to add it and asks for no permission.
 - **NOTIF-007**: Logging out unsubscribes the device, even when the session has expired, so a shared phone stops receiving the previous account's convocations. When an account opens Ayumi on a device already subscribed, the device moves to that account without asking permission again.
 - **NOTIF-008**: A failed or slow notification never fails nor delays the coach's save beyond 3 seconds.
+- **PWA-1**: A public page « À propos d'Ayumi » (`/a-propos`), readable without login, explains the name (歩み, « la marche, le cheminement »), why to install Ayumi on the phone (convocation notifications, one-touch full-screen opening, quick answers) and how to install it on iPhone (Safari, « Sur l'écran d'accueil ») and Android (Chrome, « Installer l'application »). The section of the detected phone comes first. On Android, « Installer Ayumi » appears only when the browser offers installation and opens its install prompt. When Ayumi already runs installed, the page says « Ayumi est déjà installée sur ce téléphone. » instead of the steps. The login screen links it as « Pourquoi installer Ayumi ? » and the account menu as « À propos d'Ayumi ».
 
 ### 3.4 Combat rules
 

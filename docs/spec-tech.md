@@ -82,6 +82,7 @@ This specification does not redefine product behavior already described in `docs
 - **VCL-024**: `vercel.json` shall pin functions to `dub1`, the Vercel region next to the production Supabase project (`eu-west-1`). The dev Supabase project is in `eu-central-1`.
 - **VCL-025**: `/api/rpc` shall return a `Server-Timing` header (`total`, `auth`, `supabase` with request and stage counts) and log the same values with the method name.
 - **VCL-026**: `vercel.json` shall cap every function at `maxDuration: 60` seconds, enough for the FFJDA synchronisation (about 8 s measured on 2026-11-22).
+- **VCL-027** (PWA-1): `vercel.json` rewrites `/a-propos` to `api/about.js` before the `/(.*)` app shell rewrite. The page is server-rendered HTML using the app stylesheet and `:root` tokens, with a small inline script for `beforeinstallprompt`, phone detection and standalone detection; the service worker does not cache it.
 - **VCL-013**: Browser reads without a local snapshot and mutations outside the offline queue shall fail explicitly when offline; supported offline mutations shall be queued locally, and slow mobile requests shall abort with a user-facing error.
 - **VCL-020**: The client router shall encode shareable navigation context in the URL hash and restore it after reload.
 - **VCL-014**: Offline business data caching shall be implemented in browser storage and shall not change the `/api/rpc` network-only service worker strategy.

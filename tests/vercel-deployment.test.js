@@ -163,6 +163,10 @@ test("vercel config routes the app shell and rpc endpoint", () => {
     destination: "/api/privacy"
   });
   assert.deepEqual(vercel.rewrites[12], {
+    source: "/a-propos",
+    destination: "/api/about"
+  });
+  assert.deepEqual(vercel.rewrites[13], {
     source: "/(.*)",
     destination: "/api/app"
   });
@@ -1076,4 +1080,23 @@ test("NOTIF : la clé publique VAPID est transmise au navigateur, vide sans conf
 test("NOTIF : le service worker vise la fenêtre de l'application et refuse les adresses externes", () => {
   assert.match(serviceWorkerSource, /new URL\(client\.url\)\.pathname === "\/"/);
   assert.match(serviceWorkerSource, /!data\.url\.startsWith\("\/\/"\)/);
+});
+
+test("vercel serves a public « À propos d'Ayumi » page explaining the name and how to install it", () => {
+  const rewrites = vercel.rewrites.map((rule) => `${rule.source}->${rule.destination}`);
+  assert.ok(rewrites.indexOf("/a-propos->/api/about") < rewrites.indexOf("/(.*)->/api/app"));
+  const aboutHandler = require(path.join(root, "api", "about.js"));
+  const about = aboutHandler.renderAboutHtml();
+  assert.match(about, /<h1>[^<]*Ayumi[^<]*<\/h1>/);
+  assert.match(about, /歩み/);
+  assert.match(about, /la marche, le cheminement/);
+  assert.match(about, /Sur l'écran d'accueil/);
+  assert.match(about, /Installer l'application/);
+  assert.match(about, /id="aboutInstallButton"[^>]*hidden/);
+  assert.match(about, /href="\/"[^>]*>← Retour à Ayumi/);
+});
+
+test("PWA-1 : l'écran de connexion et le menu du compte mènent à « À propos d'Ayumi »", () => {
+  assert.match(html, /href="\/a-propos"[^>]*>Pourquoi installer Ayumi \?<\/a>/);
+  assert.match(html, /id="aboutLink" href="\/a-propos" role="menuitem">À propos d'Ayumi<\/a>/);
 });

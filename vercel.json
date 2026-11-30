@@ -65,6 +65,10 @@
       "destination": "/api/privacy"
     },
     {
+      "source": "/a-propos",
+      "destination": "/api/about"
+    },
+    {
       "source": "/(.*)",
       "destination": "/api/app"
     }
