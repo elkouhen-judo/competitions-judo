@@ -34,7 +34,6 @@ export const BELT_COLORS = [
   "Vert",
   "Vert-Bleu",
   "Bleu",
-  "Bleu-Marron",
   "Marron",
   "Noir 1er Dan",
   "Noir 2e Dan",

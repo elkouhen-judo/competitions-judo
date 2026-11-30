@@ -2123,3 +2123,14 @@ test("INSCR-2 : saison d'une date et inscription pour une compétition", () => {
   // Date illisible : laissée aux autres contrôles.
   assert.equal(isRegisteredForCompetitionDate(null, ""), true);
 });
+
+test("BELT : la ceinture Bleu-Marron n'existe pas au judo ; elle n'est proposée nulle part", () => {
+  const { BELT_COLORS } = require("../core/domain/access/belt-color");
+  const read = (...parts) =>
+    require("node:fs").readFileSync(require("node:path").join(__dirname, "..", ...parts), "utf8");
+  const profileForm = read("assets", "views", "judoka.html");
+  assert.equal(BELT_COLORS.includes("Bleu-Marron"), false);
+  assert.doesNotMatch(read("core", "services", "coach-mcp-tools.ts"), /Bleu-Marron/);
+  assert.doesNotMatch(profileForm, /Bleu-Marron/);
+  assert.deepEqual([...BELT_COLORS].slice(8, 10), ["Bleu", "Marron"]);
+});
