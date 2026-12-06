@@ -115,7 +115,7 @@ const EVENTS = [
 
 const LAST_SYNC = "2026-11-22T03:00:08.000Z";
 
-function scenario(agendaResponses, user = coach) {
+function scenario(agendaResponses, user = coach, initialExtras = {}) {
   let agendaCalls = 0;
   return (request) => {
     if (request.method === "getInitialData") {
@@ -127,7 +127,8 @@ function scenario(agendaResponses, user = coach) {
         competitions: [],
         clubCompetitions: [],
         clubs: user.clubId ? [{ clubId: user.clubId, name: "Judo Club Nantes" }] : [],
-        judokas: [user]
+        judokas: [user],
+        ...initialExtras
       };
     }
     if (request.method === "getFfjudoEvents") {
@@ -511,6 +512,15 @@ for (const [name, viewport] of VIEWPORTS) {
       scenario([{ events: EVENTS, lastSyncAt: LAST_SYNC }], judoka),
       viewport
     );
+    // UIX-051 : espaces, puis informations, puis déconnexion.
+    await expect(page.locator("#accountMenu [role=menuitem]")).toHaveText([
+      "Agenda FFJDA",
+      "À propos d'Ayumi",
+      "Données personnelles",
+      "Contact",
+      "Se déconnecter"
+    ]);
+    await expect(page.locator("#accountMenu .account-menu-group")).toHaveCount(3);
     // NAV-8 : le contact par e-mail est dans le menu du compte.
     await expect(page.getByRole("menuitem", { name: "Contact" })).toHaveAttribute(
       "href",
@@ -545,6 +555,33 @@ for (const [name, viewport] of VIEWPORTS) {
 
     await view.getByRole("button", { name: "Retour" }).click();
     await expect(page.locator("#homeView")).toBeVisible();
+  });
+}
+
+for (const [name, viewport] of VIEWPORTS) {
+  test(`UIX-051 : le menu d'un judoka admin range l'administration après ses espaces (${name})`, async (t) => {
+    const { page } = await openHome(
+      t,
+      scenario([{ events: EVENTS, lastSyncAt: LAST_SYNC }], judoka, { isAdmin: true }),
+      viewport
+    );
+    await expect(page.locator("#accountMenu [role=menuitem]")).toHaveText([
+      "Agenda FFJDA",
+      "Gestion des accès",
+      "À propos d'Ayumi",
+      "Données personnelles",
+      "Contact",
+      "Se déconnecter"
+    ]);
+    await expect(page.locator("#accountMenu .account-menu-group")).toHaveCount(4);
+    await expect(page.locator("#accountMenu [role=group][aria-label=Administration]")).toHaveCSS(
+      "border-top-style",
+      "solid"
+    );
+    await page.screenshot({
+      path: `output/playwright/menu-ordre-after-admin-${name}.png`,
+      animations: "disabled"
+    });
   });
 }
 

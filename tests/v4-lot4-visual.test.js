@@ -282,6 +282,14 @@ for (const [name, viewport] of VIEWPORTS) {
       await expect(identity).toContainText("Alex Martin");
       await expect(identity).toContainText("Coach");
       await expect(page.locator("#logoutButton")).toHaveCSS("color", "rgb(159, 47, 45)");
+      // UIX-051 : espaces, informations, déconnexion, séparés par un trait.
+      await expect(page.locator("#accountMenu [role=menuitem]")).toHaveText([
+        "Mon espace",
+        "À propos d'Ayumi",
+        "Données personnelles",
+        "Se déconnecter"
+      ]);
+      await expect(page.locator("#accountMenu .account-menu-group")).toHaveCount(3);
     }
     await shot(page, "02-menu-compte", false);
   });

@@ -7469,6 +7469,18 @@ html {
   border-bottom: 1px solid var(--line);
 }
 
+/* UIX-051 : un trait fin sépare les groupes du menu du compte. */
+
+.account-menu-group {
+  display: grid;
+}
+
+.account-menu-group + .account-menu-group {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--line);
+}
+
 .account-menu-identity .row-title,
   .account-menu-identity .row-meta {
   margin: 0;
@@ -7606,7 +7618,7 @@ html {
   color: var(--danger);
 }
 
-.account-menu .page-menu-list > [role="menuitem"] {
+.account-menu .account-menu-group > [role="menuitem"] {
   padding-right: var(--space-3);
   padding-left: var(--space-3);
 }

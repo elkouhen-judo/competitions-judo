@@ -28,17 +28,28 @@
               <span class="row-avatar" aria-hidden="true">{{ userInitials }}</span>
               <span class="row-copy"><span class="row-title">{{ userFullName }}</span><span class="row-meta">{{ roleLabel }}</span></span>
             </div>
-            <button v-if="showPersonalSpaceLink" type="button" role="menuitem" @click="openPersonalSpace()">Mon espace</button>
-            <button v-if="showFamilyLink" type="button" role="menuitem" @click="openFamilySpace()">Ma famille</button>
-            <button v-if="showAdminLink" type="button" role="menuitem" @click="openAccessManagement()">Gestion des accès</button>
-            <button v-if="showAgendaLink" id="agendaMenuLink" type="button" role="menuitem" @click="openFamilyAgenda()">Agenda FFJDA</button>
-            <!-- NOTIF-001 : activation volontaire, appareil par appareil. -->
-            <button v-if="pushMenuLabel" id="pushToggleButton" type="button" role="menuitem" :disabled="pushMenuDisabled" @click="togglePush()">{{ pushMenuLabel }}</button>
-            <!-- NAV-8 : contact par e-mail (RGPD_CONTACT_EMAIL), pour tous les profils. -->
-            <a v-if="contactHref" id="contactLink" :href="contactHref" role="menuitem">Contact</a>
-            <a id="aboutLink" href="/a-propos" role="menuitem">À propos d'Ayumi</a>
-            <a id="privacyLink" href="/confidentialite" role="menuitem">Données personnelles</a>
-            <button id="logoutButton" type="button" role="menuitem" @click="logoutUser()">Se déconnecter</button>
+            <!-- UIX-051 : groupes séparés (espaces, administration, réglages, informations, déconnexion) ; un groupe vide n'est pas affiché. -->
+            <div v-if="showPersonalSpaceLink || showFamilyLink || showAgendaLink" class="account-menu-group" role="group" aria-label="Mes espaces">
+              <button v-if="showPersonalSpaceLink" type="button" role="menuitem" @click="openPersonalSpace()">Mon espace</button>
+              <button v-if="showFamilyLink" type="button" role="menuitem" @click="openFamilySpace()">Ma famille</button>
+              <button v-if="showAgendaLink" id="agendaMenuLink" type="button" role="menuitem" @click="openFamilyAgenda()">Agenda FFJDA</button>
+            </div>
+            <div v-if="showAdminLink" class="account-menu-group" role="group" aria-label="Administration">
+              <button type="button" role="menuitem" @click="openAccessManagement()">Gestion des accès</button>
+            </div>
+            <div v-if="pushMenuLabel" class="account-menu-group" role="group" aria-label="Réglages">
+              <!-- NOTIF-001 : activation volontaire, appareil par appareil. -->
+              <button id="pushToggleButton" type="button" role="menuitem" :disabled="pushMenuDisabled" @click="togglePush()">{{ pushMenuLabel }}</button>
+            </div>
+            <div class="account-menu-group" role="group" aria-label="Informations">
+              <a id="aboutLink" href="/a-propos" role="menuitem">À propos d'Ayumi</a>
+              <a id="privacyLink" href="/confidentialite" role="menuitem">Données personnelles</a>
+              <!-- NAV-8 : contact par e-mail (RGPD_CONTACT_EMAIL), pour tous les profils. -->
+              <a v-if="contactHref" id="contactLink" :href="contactHref" role="menuitem">Contact</a>
+            </div>
+            <div class="account-menu-group" role="group">
+              <button id="logoutButton" type="button" role="menuitem" @click="logoutUser()">Se déconnecter</button>
+            </div>
           </div>
         </details>
       </div>
