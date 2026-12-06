@@ -1526,14 +1526,16 @@ function createInitialState(): KirokuAppState {
       persistLocalData();
     }
 
-    // La suppression d'une compétition club garde les compétitions des judokas, détachées.
-    function removeClubCompetitionLocally(clubCompetitionId: string, participationsDeleted = false) {
+    // COMP-018 : à venir, toutes les participations partent ; dès le jour J, celles sans saisie
+    // partent et les autres restent, détachées.
+    function removeClubCompetitionLocally(clubCompetitionId: string, participationsDeleted = false, deletedCompetitionIds: string[] = []) {
       const id = String(clubCompetitionId);
+      const deletedIds = new Set(deletedCompetitionIds.map(String));
+      const isLinked = (c: Competition) => String(c.clubCompetitionId || "") === id;
       state.clubCompetitions = state.clubCompetitions.filter((cc) => String(cc.clubCompetitionId) !== id);
-      // COMP-018 : les participations d'une compétition à venir sont supprimées, sinon détachées.
-      state.competitions = participationsDeleted
-        ? state.competitions.filter((c) => String(c.clubCompetitionId || "") !== id)
-        : state.competitions.map((c) => (String(c.clubCompetitionId || "") === id ? { ...c, clubCompetitionId: null } : c));
+      state.competitions = state.competitions
+        .filter((c) => !(isLinked(c) && (participationsDeleted || deletedIds.has(getCompetitionId(c)))))
+        .map((c) => (isLinked(c) ? { ...c, clubCompetitionId: null } : c));
       persistLocalData();
     }
 

@@ -171,7 +171,9 @@ async function startServer() {
           const competition = competitions.find((c) => c.competitionId === request.args[0]);
           result = { competition, combats: [], canEditCompetition: true };
         } else if (request.method === "deleteClubCompetition") {
-          result = { success: true, message: "Compétition club supprimée." };
+          // COMP-018 : dès le jour J, seules les participations sans saisie sont supprimées.
+          const deletedCompetitionIds = request.args[0] === "cc-coupe" ? ["cc-coupe-j-hugo"] : [];
+          result = { success: true, message: "Compétition club supprimée.", deletedCompetitionIds };
         } else if (request.method === "getInitialData") {
           result = {
             user: coach,
@@ -243,10 +245,12 @@ async function openTab(t, viewport, label) {
   return page;
 }
 
-for (const [name, viewport] of [
+const VIEWPORTS = [
   ["mobile", { width: 375, height: 812 }],
   ["desktop", { width: 1440, height: 900 }]
-]) {
+];
+
+for (const [name, viewport] of VIEWPORTS) {
   const shot = (page, step, fullPage = true) =>
     page.screenshot({
       path: `output/playwright/v4-lot4-${SHOT}-${name}-${step}.png`,
@@ -319,6 +323,55 @@ for (const [name, viewport] of [
       await expect(message).toHaveCSS("background-color", "rgb(14, 26, 43)");
     }
     await shot(page, "05-message", false);
+  });
+}
+
+for (const [name, viewport] of VIEWPORTS) {
+  test(`COMP-018 : supprimer une compétition club passée retire les participations sans saisie sur ${name}`, async (t) => {
+    const page = await openTab(t, viewport, "Compétitions");
+    const shot = (step) =>
+      page.screenshot({
+        path: `output/playwright/comp018-${SHOT}-${name}-${step}.png`,
+        animations: "disabled"
+      });
+    await page
+      .locator("#clubCompetitionsList .competition-open-button")
+      .filter({ hasText: "Coupe de Loire-Atlantique" })
+      .click();
+    const detail = page.locator("#clubCompetitionDetailView");
+    await detail.waitFor({ state: "visible" });
+    await detail.locator(".page-menu summary").click();
+    await detail.getByRole("menuitem", { name: "Supprimer la compétition club" }).click();
+    await page.locator("#confirmDialog").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    if (ASSERT) {
+      await expect(page.locator("#confirmDialogMessage")).toContainText(
+        "Les participations sans combat ni classement seront supprimées ; les autres seront détachées avec leurs combats."
+      );
+    }
+    await shot("confirm");
+    await page.locator("#confirmDialogConfirm").click();
+    await page.locator("#toastLayer .toast").first().waitFor();
+    if (ASSERT) {
+      // La participation vide disparaît, les autres restent détachées.
+      const cached = await page.evaluate(() => {
+        const key = Object.keys(localStorage).find(
+          (candidate) =>
+            candidate !== "kiroku_supabase_session" &&
+            /initial/i.test(candidate) &&
+            localStorage.getItem(candidate).startsWith("{")
+        );
+        return JSON.parse(localStorage.getItem(key)).data.competitions;
+      });
+      const coupe = cached.filter((c) => c.competitionId.startsWith("cc-coupe-"));
+      assert.deepEqual(
+        coupe.map((c) => [c.competitionId, c.clubCompetitionId]),
+        [
+          ["cc-coupe-j-lea", null],
+          ["cc-coupe-j-ines", null]
+        ]
+      );
+    }
   });
 }
 

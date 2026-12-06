@@ -30,6 +30,7 @@ export interface CompetitionsRepository {
   insert(competition: CompetitionModel, idCompetition: string): Promise<CompetitionRow | null>;
   detachAllFromClubCompetition(idClubCompetition: string): Promise<void>;
   removeAllFromClubCompetition(idClubCompetition: string): Promise<void>;
+  removeFromClubCompetition(idClubCompetition: string, competitionIds: string[]): Promise<void>;
   getOldestDate(scope: CompetitionScopeFilter): Promise<string>;
   insertMany(
     competitions: { competition: CompetitionModel; idCompetition: string }[]
@@ -346,6 +347,16 @@ export default function createCompetitionsRepository(
     return supabaseDelete("competitions", eqFilter("club_competition_id", idClubCompetition));
   }
 
+  // COMP-018 : dès le jour J, les participations sans saisie partent avec la compétition club.
+  async function removeFromClubCompetition(idClubCompetition: string, competitionIds: string[]): Promise<void> {
+    const ids = uniqueIds(competitionIds);
+    if (!ids.length) return;
+    await supabaseDelete(
+      "competitions",
+      `${eqFilter("club_competition_id", idClubCompetition)}&${inFilter("id_competition", ids)}`
+    );
+  }
+
   async function remove(idCompetition: string): Promise<void> {
     return supabaseDelete("competitions", eqFilter("id_competition", idCompetition));
   }
@@ -359,6 +370,7 @@ export default function createCompetitionsRepository(
     markRemindersSent,
     detachAllFromClubCompetition,
     removeAllFromClubCompetition,
+    removeFromClubCompetition,
     existsForJudoka,
     getById,
     getOldestDate,

@@ -281,8 +281,9 @@ export default function createClubCompetitionsService(
     const { domainUser, coachClubIds = [] } = await userContextService.getDomainUserContext(email);
     assertCanManage(domainUser);
     const event = await getAccessibleEvent(idClubCompetition, coachClubIds);
-    // COMP-018 : à venir, la compétition disparaît chez les judokas ; dès le jour J, leurs
-    // participations restent, détachées. ECRIT-3 : une requête pour toutes les participations.
+    // COMP-018 : à venir, la compétition disparaît chez les judokas ; dès le jour J, les
+    // participations sans saisie disparaissent, les autres restent, détachées.
+    // ECRIT-3 : une requête par écriture, quel que soit le nombre de participations.
     if (!isCompetitionFinished(event)) {
       await competitionsRepository.removeAllFromClubCompetition(idClubCompetition);
       await clubCompetitionsRepository.remove(idClubCompetition);
@@ -292,13 +293,34 @@ export default function createClubCompetitionsService(
         message: "Compétition club supprimée, y compris chez les judokas inscrits."
       };
     }
+    const deletedCompetitionIds = await listUnenteredParticipationIds(idClubCompetition);
+    if (deletedCompetitionIds.length) {
+      await competitionsRepository.removeFromClubCompetition(idClubCompetition, deletedCompetitionIds);
+    }
     await competitionsRepository.detachAllFromClubCompetition(idClubCompetition);
     await clubCompetitionsRepository.remove(idClubCompetition);
     return {
       success: true,
       participationsDeleted: false,
-      message: "Compétition club supprimée sans supprimer les compétitions et combats des judokas associés."
+      deletedCompetitionIds,
+      message: deletedCompetitionIds.length
+        ? "Compétition club supprimée : les participations sans combat ni classement aussi, les autres sont conservées chez les judokas."
+        : "Compétition club supprimée sans supprimer les compétitions et combats des judokas associés."
     };
+  }
+
+  // COMP-018 / COMP-027 : une participation sans combat ni classement n'a aucune saisie.
+  // Sans dépôt de combats, aucune n'est jugée vide : rien n'est supprimé.
+  async function listUnenteredParticipationIds(idClubCompetition: string): Promise<string[]> {
+    if (!combatsRepository) return [];
+    const participations = await competitionsRepository.listByClubCompetition(idClubCompetition);
+    const ids = participations.map((row) => String(row.id_competition));
+    if (!ids.length) return [];
+    const combats = await combatsRepository.listByCompetitionIds(ids);
+    const withCombats = new Set(combats.map((combat) => String(combat.id_competition)));
+    return participations
+      .filter((row) => !withCombats.has(String(row.id_competition)) && !String(row.classement || "").trim())
+      .map((row) => String(row.id_competition));
   }
 
   async function detachClubCompetitionParticipant(

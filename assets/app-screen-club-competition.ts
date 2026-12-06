@@ -1068,19 +1068,20 @@
     }
 
     function confirmDeleteClubCompetitionById(clubCompetitionId: string, name?: string) {
-      // COMP-018 : une compétition à venir disparaît aussi chez les judokas ; dès le jour J, leurs
-      // participations restent, détachées, avec combats et classements.
+      // COMP-018 : une compétition à venir disparaît aussi chez les judokas ; dès le jour J, les
+      // participations sans saisie disparaissent, les autres restent, détachées.
       const event = state.clubCompetitions.find((cc) => String(cc.clubCompetitionId) === String(clubCompetitionId));
       const isUpcoming = Boolean(event && event.competitionDate > getCurrentLocalDate());
       app.confirmAndRun({
         message: isUpcoming
           ? `Supprimer la compétition club « ${name} » ? Elle n'a pas encore eu lieu : elle disparaîtra aussi de l'espace de chaque judoka inscrit.`
-          : `Supprimer la compétition club « ${name} » ? Les participations individuelles seront détachées et leurs combats seront conservés.`,
+          : `Supprimer la compétition club « ${name} » ? Les participations sans combat ni classement seront supprimées ; les autres seront détachées avec leurs combats.`,
         method: "deleteClubCompetition",
         args: [clubCompetitionId],
         onSuccess: (response) => {
           showSuccess(response.message);
-          app.local.removeClubCompetition(clubCompetitionId, Boolean(response.participationsDeleted));
+          const deletedCompetitionIds = response.deletedCompetitionIds || [];
+          app.local.removeClubCompetition(clubCompetitionId, Boolean(response.participationsDeleted), deletedCompetitionIds);
           app.showHome && app.showHome();
         }
       });

@@ -696,6 +696,8 @@ test("competitions repository maps update, finalization and coach annotation pat
   });
   await competitionsRepository.updateCoachReview("COMP1", "Bon combat");
   await competitionsRepository.detachAllFromClubCompetition("CLUB1");
+  await competitionsRepository.removeFromClubCompetition("CLUB1", ["COMP3", "COMP4"]);
+  await competitionsRepository.removeFromClubCompetition("CLUB1", []);
   await competitionsRepository.remove("COMP2");
   await competitionsRepository.removeByJudoka("JUDO1");
 
@@ -718,6 +720,7 @@ test("competitions repository maps update, finalization and coach annotation pat
     ["patch", "competitions", "id_competition=eq.COMP1", { classement: "2e" }],
     ["patch", "competitions", "id_competition=eq.COMP1", { coach_review: "Bon combat" }],
     ["patch", "competitions", "club_competition_id=eq.CLUB1", { club_competition_id: null }],
+    ["delete", "competitions", "club_competition_id=eq.CLUB1&id_competition=in.(COMP3,COMP4)"],
     ["delete", "competitions", "id_competition=eq.COMP2"],
     ["delete", "competitions", "id_judoka=eq.JUDO1"]
   ]);

@@ -150,6 +150,8 @@ export interface OperationResult {
   combat?: CombatReadModel;
   /** COMP-018 : les participations de la compétition club supprimée l'ont été aussi. */
   participationsDeleted?: boolean;
+  /** COMP-018 : dès le jour J, participations sans saisie supprimées avec la compétition club. */
+  deletedCompetitionIds?: string[];
   /** ECRIT-2 : compétition club enregistrée et ses participations. */
   clubCompetition?: InitialData["clubCompetitions"][number];
   competitions?: Competition[];

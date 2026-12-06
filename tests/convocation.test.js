@@ -290,7 +290,7 @@ test("CONV-003 : le détail d'une compétition embarque sa convocation", async (
 
 const createClubCompetitionsService = require("../core/services/club-competitions.service");
 
-function createDeletionService(eventDate) {
+function createDeletionService(eventDate, { participations = [], combats = [] } = {}) {
   const calls = [];
   const service = createClubCompetitionsService({
     clubCompetitionsRepository: {
@@ -298,9 +298,12 @@ function createDeletionService(eventDate) {
       remove: async (id) => calls.push(["removeClub", id])
     },
     competitionsRepository: {
+      listByClubCompetition: async () => participations,
       detachAllFromClubCompetition: async (id) => calls.push(["detachAll", id]),
-      removeAllFromClubCompetition: async (id) => calls.push(["removeAll", id])
+      removeAllFromClubCompetition: async (id) => calls.push(["removeAll", id]),
+      removeFromClubCompetition: async (id, ids) => calls.push(["removeSome", id, ids])
     },
+    combatsRepository: { listByCompetitionIds: async () => combats },
     userContextService: { getDomainUserContext: coachContext() },
     canManageClubCompetition: permissions.canManageClubCompetition,
     getCurrentDate: () => "2026-11-28"
@@ -327,4 +330,25 @@ test("COMP-018 : dès le jour J, la suppression garde les participations détach
     ["removeClub", "CC1"]
   ]);
   assert.equal(result.participationsDeleted, false);
+});
+
+test("COMP-018 : dès le jour J, les participations sans combat ni classement sont supprimées", async () => {
+  const { service, calls } = createDeletionService("2026-11-28", {
+    participations: [
+      { id_competition: "C-COMBAT", classement: "" },
+      { id_competition: "C-PODIUM", classement: "1er" },
+      { id_competition: "C-VIDE", classement: "", presence: "PRESENT" },
+      { id_competition: "C-VIDE2", classement: "  " }
+    ],
+    combats: [{ id_competition: "C-COMBAT", resultat: "Victoire" }]
+  });
+  const result = await service.methods.deleteClubCompetition("coach@example.com", "CC1");
+  assert.deepEqual(calls, [
+    ["removeSome", "CC1", ["C-VIDE", "C-VIDE2"]],
+    ["detachAll", "CC1"],
+    ["removeClub", "CC1"]
+  ]);
+  assert.equal(result.participationsDeleted, false);
+  assert.deepEqual(result.deletedCompetitionIds, ["C-VIDE", "C-VIDE2"]);
+  assert.match(result.message, /sans combat ni classement/);
 });
