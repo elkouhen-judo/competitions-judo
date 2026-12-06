@@ -1,0 +1,348 @@
+[
+  {
+    "id": "saisie-des-combats",
+    "nav": "Saisie des combats",
+    "featured": true,
+    "glossary": [
+      {
+        "term": "Ippon",
+        "cls": "t-ippon",
+        "text": "Point décisif : le combat s'arrête."
+      },
+      {
+        "term": "Waza-ari",
+        "cls": "t-waza",
+        "text": "Avantage ; deux font un ippon."
+      },
+      {
+        "term": "Yuko",
+        "cls": "t-yuko",
+        "text": "Petit avantage, compté à part."
+      },
+      {
+        "term": "Shido",
+        "cls": "t-shido",
+        "text": "Pénalité ; trois donnent la victoire à l'adversaire."
+      }
+    ],
+    "kicker": "Le jour de la compétition",
+    "title": "Saisir les combats d'une compétition",
+    "intro": "Entre deux combats, le judoka ou son parent note le résultat en quelques secondes. Après la compétition, on reprend chaque combat pour détailler le score, les techniques et la garde de l'adversaire.",
+    "steps": [
+      {
+        "file": "combat-01-accueil.png",
+        "title": "Ses compétitions",
+        "caption": "Le judoka ouvre l'application : la compétition du jour est en tête, avec le classement à donner en fin de journée."
+      },
+      {
+        "file": "combat-02-competition-vide.png",
+        "title": "Le jour J",
+        "caption": "La fiche de la compétition est prête, avec la convocation du club : un bouton suffit pour saisir le premier combat."
+      },
+      {
+        "file": "combat-03-saisie-rapide-vide.png",
+        "title": "Saisie rapide",
+        "caption": "Le formulaire s'ouvre en saisie rapide : le résultat suffit, le bouton Enregistrer reste sous le pouce."
+      },
+      {
+        "file": "combat-04-choix-du-tour.png",
+        "title": "Le tour",
+        "caption": "Poule, 1/8, repêchage ou finale : le tour se choisit d'un toucher, sans menu déroulant."
+      },
+      {
+        "file": "combat-05-saisie-rapide-remplie.png",
+        "title": "Trois touchers",
+        "caption": "Victoire, Ippon, Enregistrer : un combat est noté entre deux passages sur le tatami."
+      },
+      {
+        "file": "combat-06-combat-enregistre.png",
+        "title": "Combat enregistré",
+        "caption": "La carte du combat apparaît aussitôt sur la fiche de la compétition."
+      },
+      {
+        "file": "combat-07-score-pendant-le-combat.png",
+        "title": "Le score, point par point",
+        "caption": "Chaque + ajoute un ippon, un waza-ari, un yuko ou un shido au bon camp."
+      },
+      {
+        "file": "combat-08-issue-proposee.png",
+        "title": "L'issue proposée",
+        "caption": "L'application lit le score et propose le résultat : un toucher suffit pour l'accepter."
+      },
+      {
+        "file": "combat-09-deroule-et-techniques.png",
+        "title": "Le déroulé",
+        "caption": "En mode Précis, les points se rangent dans l'ordre du combat, chacun avec sa technique."
+      },
+      {
+        "file": "combat-10-competition-trois-combats.png",
+        "title": "La journée complète",
+        "caption": "Les combats s'empilent sur la fiche, avec le tour, le score et les points marqués ou subis."
+      },
+      {
+        "file": "combat-11-cartes-des-combats.png",
+        "title": "Relire ses combats",
+        "caption": "Chaque carte se rouvre d'un toucher pour corriger ou compléter le combat."
+      }
+    ]
+  },
+  {
+    "id": "judoka",
+    "nav": "Judoka",
+    "kicker": "Parcours judoka",
+    "title": "Suivre sa saison",
+    "intro": "Le judoka retrouve les compétitions où le coach l'a inscrit, indique son classement et relit sa saison.",
+    "steps": [
+      {
+        "file": "judoka-01-accueil.png",
+        "title": "Mes compétitions",
+        "caption": "Sur l'accueil, la saison en chiffres, puis les compétitions à venir et passées, avec classement et bilan du coach."
+      },
+      {
+        "file": "judoka-02-competition-terminee.png",
+        "title": "Une compétition terminée",
+        "caption": "Il rouvre un tournoi : son classement, son bilan de victoires et le détail de chaque combat."
+      },
+      {
+        "file": "judoka-03-classement-a-saisir.png",
+        "title": "Classement à saisir",
+        "caption": "Après la compétition, il touche la place obtenue pour clôturer la journée."
+      },
+      {
+        "file": "judoka-04-classement-enregistre.png",
+        "title": "Classement enregistré",
+        "caption": "La place s'affiche aussitôt sur la compétition et dans la liste."
+      },
+      {
+        "file": "judoka-05-fiche-saison.png",
+        "title": "Ma fiche",
+        "caption": "Sa fiche réunit son profil sportif, sa ceinture et le bilan de la saison."
+      },
+      {
+        "file": "judoka-05b-resultats.png",
+        "title": "Comment finissent mes combats",
+        "caption": "Il voit comment il gagne et comment il perd, puis parcourt les compétitions de la saison."
+      },
+      {
+        "file": "judoka-06-profil.png",
+        "title": "Profil sportif",
+        "caption": "Il tient à jour sa catégorie, sa garde, son poids et sa ceinture, qui servent aux analyses."
+      }
+    ]
+  },
+  {
+    "id": "parent",
+    "nav": "Parent",
+    "kicker": "Parcours parent",
+    "title": "Suivre ses enfants",
+    "intro": "Un parent passe d'un enfant à l'autre, répond aux convocations et suit leurs combats.",
+    "steps": [
+      {
+        "file": "parent-01-accueil-enfants.png",
+        "title": "Mes enfants",
+        "caption": "Le parent choisit l'enfant d'un toucher ; ce qui attend une réponse passe en premier."
+      },
+      {
+        "file": "parent-02-autre-enfant.png",
+        "title": "Passer d'un enfant à l'autre",
+        "caption": "Une autre carte affiche aussitôt les convocations et la saison de son frère ou de sa sœur."
+      },
+      {
+        "file": "parent-03-competition-enfant.png",
+        "title": "La compétition d'un enfant",
+        "caption": "Il ouvre un tournoi pour voir le classement, le bilan et les combats."
+      },
+      {
+        "file": "parent-04-combats-enfant.png",
+        "title": "Ses combats",
+        "caption": "Chaque combat montre le tour, le résultat, le score et les techniques marquées ou subies."
+      },
+      {
+        "file": "parent-05-fiche-enfant.png",
+        "title": "La fiche de l'enfant",
+        "caption": "La fiche de l'enfant résume son profil sportif et sa saison en un coup d'œil."
+      },
+      {
+        "file": "parent-06-menu-du-compte.png",
+        "title": "Le menu du compte",
+        "caption": "L'agenda, les informations sur Ayumi et le contact sont rangés par groupes."
+      },
+      {
+        "file": "parent-07-agenda-ffjda.png",
+        "title": "L'agenda FFJDA",
+        "caption": "Les familles consultent l'agenda de la fédération ; c'est le club qui inscrit aux compétitions."
+      }
+    ]
+  },
+  {
+    "id": "convocations",
+    "nav": "Convocations",
+    "kicker": "Avant la compétition",
+    "title": "Répondre à une convocation",
+    "intro": "Le coach convoque les judokas avec le lieu, la date limite et ses consignes. Les familles répondent d'un toucher, le coach voit qui vient.",
+    "steps": [
+      {
+        "file": "convocation-01-convocation.png",
+        "title": "La convocation",
+        "caption": "Lieu, consignes et nom du coach : la famille sait où aller et à qui s'adresser."
+      },
+      {
+        "file": "convocation-02-presence-confirmee.png",
+        "title": "Présence confirmée",
+        "caption": "Un toucher sur Présent, et la réponse part au coach."
+      },
+      {
+        "file": "convocation-03-absent.png",
+        "title": "Absent",
+        "caption": "Une compétition manquée reste dans la liste, marquée Absent, sans compter dans les statistiques."
+      },
+      {
+        "file": "convocation-04-reponses-du-club.png",
+        "title": "Les réponses du club",
+        "caption": "Le coach voit les présents, les absents et ceux qui n'ont pas répondu, et corrige une réponse reçue par téléphone."
+      }
+    ]
+  },
+  {
+    "id": "coach",
+    "nav": "Coach",
+    "kicker": "Parcours coach",
+    "title": "Piloter l'équipe du club",
+    "intro": "Le coach convoque ses judokas, suit leurs combats et lit les statistiques de la compétition et de la saison.",
+    "steps": [
+      {
+        "file": "coach-01-accueil.png",
+        "title": "Ce qui attend le coach",
+        "caption": "À l'ouverture, la prochaine compétition, les classements à saisir et les derniers podiums."
+      },
+      {
+        "file": "coach-02-competitions-du-club.png",
+        "title": "Compétitions du club",
+        "caption": "Le coach retrouve les compétitions à venir et passées, cherche par nom ou par date, et en crée une nouvelle."
+      },
+      {
+        "file": "coach-03-creation-competition.png",
+        "title": "Nouvelle compétition",
+        "caption": "Nom, date, catégorie et niveau, puis la convocation : lieu, date limite de réponse et consignes."
+      },
+      {
+        "file": "coach-04-choix-des-judokas.png",
+        "title": "Inscrire les judokas",
+        "caption": "Le coach ajoute les judokas d'un toucher ; chacun reçoit la convocation."
+      },
+      {
+        "file": "coach-05-fiche-competition-club.png",
+        "title": "Classer les participants",
+        "caption": "Sur la fiche, le coach voit le bilan de chaque judoka et touche une place pour le classer."
+      },
+      {
+        "file": "coach-06-judokas-du-club.png",
+        "title": "Les judokas du club",
+        "caption": "La liste du club, avec la catégorie et le poids de chacun."
+      },
+      {
+        "file": "coach-07-combats-d-un-judoka.png",
+        "title": "Les combats d'un judoka",
+        "caption": "En touchant un nom, il ouvre les combats du judoka et écrit son bilan, enregistré tout seul."
+      },
+      {
+        "file": "coach-08-stats-competition.png",
+        "title": "Statistiques de la compétition",
+        "caption": "Le bilan du groupe sur une compétition : combats, victoires, podiums, sans aucun nom de judoka."
+      },
+      {
+        "file": "coach-09-stats-techniques.png",
+        "title": "Techniques et fins de combat",
+        "caption": "Les techniques qui gagnent, celles qui battent ses judokas, et la part des points debout ou au sol."
+      },
+      {
+        "file": "coach-10-stats-saison.png",
+        "title": "Statistiques de la saison",
+        "caption": "L'onglet Statistiques ouvre la saison en cours et compare chaque chiffre à la saison précédente."
+      },
+      {
+        "file": "coach-11-filtres-saison.png",
+        "title": "Filtrer les statistiques",
+        "caption": "Le coach restreint l'analyse à une catégorie d'âge, une période ou certaines compétitions."
+      },
+      {
+        "file": "coach-12-activite-et-comparaison.png",
+        "title": "Engagement et niveaux",
+        "caption": "L'engagement du club et les résultats par niveau, avec les écarts à la saison d'avant."
+      },
+      {
+        "file": "coach-13-assistant-claude.png",
+        "title": "Connecter l'assistant Claude",
+        "caption": "Le coach autorise lui-même un assistant Claude à accéder à ses compétitions et à ses combats."
+      },
+      {
+        "file": "coach-14-agenda-ffjda.png",
+        "title": "L'agenda FFJDA",
+        "caption": "Les compétitions de la fédération, à filtrer par lieu ou par type, pour préparer la saison."
+      }
+    ]
+  },
+  {
+    "id": "hors-connexion",
+    "nav": "Hors connexion",
+    "kicker": "Sans réseau",
+    "title": "Saisir même sans réseau",
+    "intro": "Au fond d'un gymnase sans réseau, les combats sont gardés sur le téléphone et partent dès que la connexion revient.",
+    "steps": [
+      {
+        "file": "offline-01-accueil-hors-connexion.png",
+        "title": "Sans réseau",
+        "caption": "Dans un gymnase sans réseau, l'application s'ouvre quand même et le bandeau Hors connexion le signale."
+      },
+      {
+        "file": "offline-02-combat-en-attente.png",
+        "title": "Combat gardé sur le téléphone",
+        "caption": "Le combat saisi hors connexion s'affiche aussitôt, marqué En attente d'envoi ; on peut encore annuler l'envoi."
+      },
+      {
+        "file": "offline-03-envoi-en-cours.png",
+        "title": "Retour du réseau",
+        "caption": "Dès que le réseau revient, l'application envoie seule les modifications en attente, sans rien demander."
+      },
+      {
+        "file": "offline-04-envoye.png",
+        "title": "Tout est envoyé",
+        "caption": "Le bandeau disparaît, le combat est enregistré et le bilan de la compétition est à jour."
+      },
+      {
+        "file": "offline-05-envoi-refuse.png",
+        "title": "Envoi refusé",
+        "caption": "Si le serveur refuse un envoi, le motif s'affiche et le combat reste marqué, à corriger ou à annuler."
+      }
+    ]
+  },
+  {
+    "id": "connexion",
+    "nav": "Connexion",
+    "kicker": "Pour commencer",
+    "title": "Se connecter",
+    "intro": "On se connecte avec son compte Google. Seuls les comptes invités par le club ouvrent l'application.",
+    "steps": [
+      {
+        "file": "acces-01-connexion.png",
+        "title": "Connexion avec Google",
+        "caption": "L'utilisateur se connecte avec le compte Google associé à sa fiche judoka ou à celle de son enfant, sans mot de passe à retenir."
+      },
+      {
+        "file": "acces-02-invitation-requise.png",
+        "title": "Accès sur invitation",
+        "caption": "Une adresse Google qui n'a pas été invitée par le club voit un message clair et peut se reconnecter avec un autre compte."
+      },
+      {
+        "file": "acces-03-donnees-personnelles.png",
+        "title": "Données personnelles",
+        "caption": "Depuis l'écran de connexion, chacun peut lire, sans compte, quelles données sont gardées et quels sont ses droits."
+      },
+      {
+        "file": "acces-04-connecte.png",
+        "title": "Arrivée dans l'application",
+        "caption": "Une fois connecté, le judoka retrouve ses compétitions et ce qui l'attend."
+      }
+    ]
+  }
+]

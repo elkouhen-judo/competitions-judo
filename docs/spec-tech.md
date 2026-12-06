@@ -248,6 +248,10 @@ This specification does not redefine product behavior already described in `docs
 - **UI-TOK-002**: Each state has one hue: `--success` is `--win`, `--warning` is `--pending`.
 - **UI-TOK-003**: The design system « Ayumi design system » (claude.ai Design System artifact) mirrors these variables in its `tokens.json` and documents the components and usage rules; the « Ayumi ergonomie » mockups load its `tokens.css`. A token added or changed in `:root` is copied there, with the compiled `assets/app.css` as `components/bundle.css` for the component previews, then the copy installed on the mockups canvas is refreshed.
 
+### 3.10 Showcase site
+
+- **SITE-001**: The showcase site « Ayumi en images » is published by GitHub Pages from the `gh-pages` branch. `node scripts/site-demo/run.js` rebuilds it into `output/site/`: a local Supabase stack (Docker, project schema) filled with fictional data (`scripts/site-demo/seed.js`), the real `api/` handlers served locally, each journey played in Chromium at 390 px with person names blurred. Page texts live in `scripts/site-demo/site-journeys.json`. No production or development data is used.
+
 ## 4. Interfaces & Data Contracts
 
 ### 4.1 Runtime surfaces
