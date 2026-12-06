@@ -67,7 +67,8 @@ function createService({
   competition = participation(),
   event = EVENT,
   getDomainUserContext,
-  today
+  today,
+  coachNames = []
 }) {
   const calls = { presence: [] };
   const service = createCompetitionsService({
@@ -81,6 +82,11 @@ function createService({
         competition && competition.id_competition === id
           ? { ...competition, club_competitions: competition.club_competition_id ? event : null }
           : null,
+      listCoachNamesForCompetition: async (id) => {
+        calls.coachCompetition = id;
+        if (coachNames === "error") throw new Error("embed refusé");
+        return coachNames;
+      },
       updatePresence: async (id, presence) => {
         calls.presence.push({ id, presence });
         return { ...competition, presence };
@@ -279,6 +285,30 @@ test("CONV-002 : une participation détachée ou une réponse invalide est refus
     /Réponse de présence invalide/
   );
   assert.equal(calls.presence.length, 0);
+});
+
+test("CONV-008 : la convocation nomme les coachs du club de la compétition", async () => {
+  const { service, calls } = createService({
+    getDomainUserContext: parentContext(),
+    today: "2026-11-28",
+    coachNames: ["Tom TEST", "Alex Martin"]
+  });
+  const detail = await service.methods.getCompetitionDetail("parent@example.com", "COMP1");
+  assert.equal(calls.coachCompetition, "COMP1");
+  assert.deepEqual(detail.competition.convocation.coaches, ["Alex Martin", "Tom TEST"]);
+
+  // Une lecture des coachs en échec ne prive que de leur nom.
+  const failing = createService({
+    getDomainUserContext: parentContext(),
+    today: "2026-11-28",
+    coachNames: "error"
+  });
+  const fallback = await failing.service.methods.getCompetitionDetail(
+    "parent@example.com",
+    "COMP1"
+  );
+  assert.equal(fallback.competition.convocation.coaches, undefined);
+  assert.equal(fallback.competition.convocation.place, "Gymnase du Breil, Nantes");
 });
 
 test("CONV-003 : le détail d'une compétition embarque sa convocation", async () => {

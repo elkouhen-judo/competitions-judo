@@ -2638,13 +2638,6 @@
       white-space: pre-wrap;
     }
 
-    .coach-assessment-empty {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--font-size-md);
-      font-style: italic;
-    }
-
     .coach-assessment-save {
       align-self: flex-start;
       font-size: var(--font-size-md);
@@ -5429,6 +5422,11 @@
     justify-content: space-between;
     gap: var(--space-1) var(--space-3);
     margin: var(--space-4) 0 var(--space-3);
+  }
+
+  /* AGD-024 : la note des familles, sous le titre de l'agenda. */
+  .agenda-family-note {
+    margin: 0 0 var(--space-3);
   }
 
   .agenda-title-row h2 {

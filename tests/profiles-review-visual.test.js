@@ -484,6 +484,66 @@ for (const [name, viewport] of VIEWPORTS) {
   });
 }
 
+// AUDIT-2 : AUDIT2_SHOT=before|after préfixe les captures ; les assertions portent sur « after ».
+const AUDIT2_SHOT = process.env.AUDIT2_SHOT || "after";
+
+for (const [name, viewport] of VIEWPORTS) {
+  test(`CONV-008 / UIX-028 : la convocation nomme le coach et un bilan vide n'est pas annoncé sur ${name}`, async (t) => {
+    const upcoming = {
+      competitionId: "p-hugo-noel",
+      clubCompetitionId: "cc-2",
+      ownerJudokaId: "j-hugo",
+      name: "Tournoi de Noël",
+      competitionDate: localDate(10),
+      ageCategory: "Minime",
+      weightCategory: "",
+      level: "Départemental",
+      result: "",
+      coachReview: "",
+      presence: "",
+      convocation: {
+        place: "Gymnase du Breil",
+        responseDeadline: localDate(5),
+        message: "Judogi blanc et licence.",
+        coaches: ["Alex Martin", "Tom Test"]
+      }
+    };
+    const { page } = await openApp(
+      t,
+      familyScenario({ childClubId: CLUB.clubId, extraCompetitions: [upcoming] }),
+      "claire@example.com",
+      viewport
+    );
+    await page.locator("#homePendingPresenceOpen").click();
+    await page.locator("#competitionView").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    if (AUDIT2_SHOT === "after") {
+      await expect(page.locator("#competitionConvocationCoaches")).toHaveText(
+        "Coachs : Alex Martin, Tom Test"
+      );
+    }
+    await page.screenshot({
+      path: `output/playwright/audit2-${AUDIT2_SHOT}-convocation-${name}.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+    // La compétition passée, sans bilan : la famille ne lit pas de section vide.
+    await page.goBack();
+    await page.locator("#homeView").waitFor({ state: "visible" });
+    await page.locator(".result-row").filter({ hasText: "Coupe d'automne" }).click();
+    await page.locator("#competitionView").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    if (AUDIT2_SHOT === "after") {
+      await expect(page.locator(".coach-assessment-section")).toHaveCount(0);
+    }
+    await page.screenshot({
+      path: `output/playwright/audit2-${AUDIT2_SHOT}-bilan-${name}.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+  });
+}
+
 for (const [name, viewport] of VIEWPORTS) {
   test(`FICHE-8 : la compétition liste les autres compétitions du judoka sur ${name}`, async (t) => {
     const other = (competitionId, label, days, result) => ({

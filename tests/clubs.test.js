@@ -608,3 +608,50 @@ test("club management reads only coaches and per-club counts, never the whole ju
     ["COACH1"]
   );
 });
+
+test("STAT-30 : une absence sans combat ni classement ne compte pas dans les statistiques", async () => {
+  const row = (id, judoka, extra = {}) => ({
+    id_competition: id,
+    id_judoka: judoka,
+    date: "2026-02-10",
+    categorie_age: "Cadet",
+    stats_club_id: "NANTES",
+    ...extra
+  });
+  const competitionRows = [
+    row("C_A", "J_A"),
+    row("C_B", "J_B"),
+    row("C_ABS", "J_C", { presence: "ABSENT" }),
+    row("C_ABS_RANKED", "J_D", { presence: "ABSENT", classement: "Non classé" }),
+    row("C_EMPTY", "J_E")
+  ];
+  const combats = ["C_A", "C_B"].map((id, index) => ({
+    id_combat: `K${index}`,
+    id_judoka: competitionRows[index].id_judoka,
+    id_competition: id,
+    resultat: "Victoire",
+    type_victoire: "Ippon",
+    combat_scores: []
+  }));
+  const context = coachContext({ judokas: [] });
+  const service = createCoachDashboardService({
+    combatsRepository: {
+      listByCompetitionIdsWithScores: async () => [],
+      listCoachDashboardData: async () => ({ competitions: competitionRows, combats })
+    },
+    competitionsRepository: { listInScope: async () => [] },
+    userContextService: {
+      getDomainUserContext: context,
+      getIdentity: async () => {
+        const { user, coachClubIds } = await context();
+        return { user, coachClubIds, childJudokaIds: [] };
+      }
+    }
+  });
+  const dashboard = await service.methods.getCoachDashboard("coach@example.com", {
+    clubId: "NANTES"
+  });
+  // C_ABS sort du périmètre ; une absence classée ou une participation sans réponse restent.
+  assert.equal(dashboard.stats.participations, 4);
+  assert.equal(dashboard.stats.participationsWithoutCombat, 2);
+});

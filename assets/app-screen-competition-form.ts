@@ -256,7 +256,11 @@
       // CONV-003 : rien à lire ni à répondre, rien à montrer à la famille.
       if (!isClubCoach && !place && !message && !projection.canAnswer) return null;
       const deadline = projection.responseDeadline;
+      const coaches = (convocation && Array.isArray(convocation.coaches) ? convocation.coaches : [])
+        .map((coach) => ui.normalizeDisplayName(coach))
+        .filter(Boolean);
       return {
+        coachesLabel: coaches.length ? `${coaches.length > 1 ? "Coachs" : "Coach"} : ${coaches.join(", ")}` : "",
         place,
         mapUrl: place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : "",
         message,
@@ -278,11 +282,9 @@
       void app.push.enable();
     }
 
+    // UIX-028 : la famille ne voit le bilan coach qu'une fois écrit.
     const showCoachAssessment = window.Vue.computed(() =>
-      Boolean(
-        state.currentCompetition &&
-        (state.isCoach || state.isParent || state.currentCompetition.coachReview)
-      )
+      Boolean(state.currentCompetition && (state.isCoach || state.currentCompetition.coachReview))
     );
     const canEditCoachAssessment = window.Vue.computed(() => state.isCoach);
 

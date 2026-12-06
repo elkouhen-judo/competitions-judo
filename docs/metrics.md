@@ -143,7 +143,7 @@ Décomptes mesurés par `tests/loading-performance.test.js` sur un faux Supabase
 | :--- | :--- | :--- |
 | Contexte utilisateur | 3 à 4 requêtes en série, refaites par service | 2 requêtes, une fois par appel |
 | Ouverture de l'appli (`getInitialData`) | 9 requêtes en série + 1 par tranche de 100 compétitions | 3 étapes au plus |
-| Ouverture d'une compétition (`getCompetitionDetail`) | 9 requêtes en série ou plus | 4 requêtes, 3 étapes au plus |
+| Ouverture d'une compétition (`getCompetitionDetail`) | 9 requêtes en série ou plus | 5 requêtes (dont les coachs de la convocation, en parallèle), 3 étapes au plus |
 | Enregistrer un combat de 6 points | une vingtaine de requêtes + 1 par point, puis rechargement de la fiche | 1 appel RPC, 6 étapes au plus, 3 écritures |
 | Compétition club de 30 judokas | 1 écriture par participation | 2 écritures |
 | Gestion des accès (`getAdminsManagement`) | 4 lectures en série, tous les judokas | 4 requêtes, 2 étapes, 10 utilisateurs |

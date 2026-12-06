@@ -1,6 +1,7 @@
 import { isLossCombatResult, isVictoryCombatResult } from "./competitions/combat-result";
 import { computeTopWinTechniques } from "./competitions/combat-technique-breakdown";
 import { computeDecisionBreakdown } from "./competitions/combat-decision-breakdown";
+import { isUnenteredAbsence } from "./competitions/competition";
 import type {
   Combat,
   Competition,
@@ -56,7 +57,13 @@ export function buildJudokaProfileSnapshot({
     ? currentSeasonCompetitions
     : sortedCompetitions.filter((c) => isDateWithinSeason(c.competitionDate, bounds));
   // STA-008 : une compétition à venir reste listée mais ne compte pas dans le bilan de la saison.
-  const pastSeasonCompetitions = seasonCompetitions.filter((c) => !isUpcomingCompetition(c, today));
+  // STAT-30 : une absence sans combat ni classement reste listée mais ne compte pas non plus.
+  const competitionIdsWithCombats = new Set(combats.map((combat) => String(combat.competitionId)));
+  const pastSeasonCompetitions = seasonCompetitions.filter(
+    (c) =>
+      !isUpcomingCompetition(c, today) &&
+      !isUnenteredAbsence(c, competitionIdsWithCombats.has(String(c.competitionId)))
+  );
   const lastCompetition = pastSeasonCompetitions[0] || null;
   const seasonCompetitionIds = new Set(pastSeasonCompetitions.map((c) => String(c.competitionId)));
   const seasonCombats = combats.filter((c) => seasonCompetitionIds.has(String(c.competitionId)));

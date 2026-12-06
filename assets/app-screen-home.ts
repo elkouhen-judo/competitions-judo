@@ -1,6 +1,7 @@
 (() => {
   type KirokuApp = import("./types").KirokuApp;
   type Judoka = import("../core/types").Judoka;
+  type Competition = import("../core/types").Competition;
   type HomeMode = "judoka" | "parentHome" | "coachHome" | "coach" | "coachJudoka" | "family";
   type AppScreens = import("./types").AppScreens;
   type KirokuAppState = import("./types").KirokuAppState;
@@ -616,12 +617,18 @@
       if (!owner) return null;
       const today = getTodayStr();
       const seasonStart = getSeasonStartYear(today);
+      // STAT-30 : une absence sans combat ni classement ne compte pas dans la saison.
+      const isUnenteredAbsence = (c: Competition) => {
+        const record = state.combatRecords[String(c.competitionId)];
+        return c.presence === "ABSENT" && !cleanText(c.result) && !(record && record.total);
+      };
       const past = state.competitions.filter(
         (c) =>
           String(c.ownerJudokaId) === String(owner.judokaId) &&
           Boolean(c.competitionDate) &&
           c.competitionDate < today &&
-          getSeasonStartYear(c.competitionDate) === seasonStart
+          getSeasonStartYear(c.competitionDate) === seasonStart &&
+          !isUnenteredAbsence(c)
       );
       const totals = past.reduce(
         (sum, c) => {

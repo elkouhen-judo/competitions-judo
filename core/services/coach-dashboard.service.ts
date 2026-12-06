@@ -16,6 +16,7 @@ import {
   withoutScores
 } from "./coach-dashboard-loader";
 import { getJudokaClubIds, toCanonicalCompetition, toCanonicalJudoka } from "./domain-adapters";
+import { isUnenteredAbsence } from "../domain/competitions/competition";
 import type { CombatsRepository } from "../repositories/combats.repository";
 import type { CompetitionRow, JudokaRow } from "../repositories/types";
 import type { CompetitionScopeFilter, CompetitionsRepository } from "../repositories/competitions.repository";
@@ -136,7 +137,13 @@ export default function createCoachDashboardService(
     ]);
     // MULTI-4 : une participation compte pour le club où elle a été obtenue, même si le judoka a
     // changé de club depuis ; aucune donnée nominative ne sort (DASH-026).
-    const competitionRows = data.competitions.filter((row) => clubIds.includes(String(row.stats_club_id || "")));
+    // STAT-30 : une absence sans combat ni classement ne compte dans aucune statistique.
+    const competitionIdsWithCombats = new Set(data.combats.map((combat) => String(combat.id_competition)));
+    const competitionRows = data.competitions.filter(
+      (row) =>
+        clubIds.includes(String(row.stats_club_id || "")) &&
+        !isUnenteredAbsence(row, competitionIdsWithCombats.has(String(row.id_competition)))
+    );
     const scopedRows = filterCompetitionsByScope(competitionRows, filters);
     const selectedRows = filterCompetitionsBySelection(scopedRows, filters);
     const today = getCurrentDate();

@@ -259,6 +259,8 @@ for (const [name, viewport] of VIEWPORTS) {
     const cards = page.locator("#ffjudoAgendaView .agenda-card");
     await expect(cards).toHaveCount(3);
     await expect(page.locator("#ffjudoAgendaView .agenda-month")).not.toHaveCount(0);
+    // AGD-024 : la note des familles n'apparaît pas pour le coach.
+    await expect(page.locator("#ffjudoAgendaFamilyNote")).toHaveCount(0);
     await expect(page.locator("#ffjudoAgendaLastSync")).toContainText(
       "Mis à jour le 22/11/2026 à 04:00"
     );
@@ -517,12 +519,12 @@ for (const [name, viewport] of VIEWPORTS) {
       "Agenda FFJDA",
       "À propos d'Ayumi",
       "Données personnelles",
-      "Contact",
+      "Contacter Ayumi",
       "Se déconnecter"
     ]);
     await expect(page.locator("#accountMenu .account-menu-group")).toHaveCount(3);
     // NAV-8 : le contact par e-mail est dans le menu du compte.
-    await expect(page.getByRole("menuitem", { name: "Contact" })).toHaveAttribute(
+    await expect(page.getByRole("menuitem", { name: "Contacter Ayumi" })).toHaveAttribute(
       "href",
       "mailto:contact@example.com"
     );
@@ -541,6 +543,10 @@ for (const [name, viewport] of VIEWPORTS) {
     await expect(view.locator(".agenda-card")).toHaveCount(3);
     await expect(view.locator(".coach-sub-tabs")).toHaveCount(0);
     await expect(view.getByRole("button", { name: "Créer la compétition" })).toHaveCount(0);
+    // AGD-024 : la famille lit pourquoi elle ne peut pas ajouter une compétition.
+    await expect(view.locator("#ffjudoAgendaFamilyNote")).toHaveText(
+      "Ayumi suit les compétitions où votre club vous inscrit : parlez-en à votre coach."
+    );
     await expect(view.getByRole("link", { name: /ffjudo\.com/ }).first()).toBeVisible();
     await page.screenshot({
       path: `output/playwright/agenda-famille-after-${name}-02-agenda.png`,
@@ -570,7 +576,7 @@ for (const [name, viewport] of VIEWPORTS) {
       "Gestion des accès",
       "À propos d'Ayumi",
       "Données personnelles",
-      "Contact",
+      "Contacter Ayumi",
       "Se déconnecter"
     ]);
     await expect(page.locator("#accountMenu .account-menu-group")).toHaveCount(4);

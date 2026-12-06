@@ -867,7 +867,8 @@ test("DETAIL-1 / DETAIL-2 : la fiche tient en 3 étapes, lit combats et points e
   } = await measure(() => methods.getCompetitionDetail("coach@example.com", "C_N01"));
 
   assert.ok(scope.stages <= 3, `${scope.stages} étapes`);
-  assert.equal(scope.requests, 4);
+  // CONV-008 : les coachs de la convocation sont lus en parallèle, sans étape de plus.
+  assert.equal(scope.requests, 5);
   const combatReads = reads(list, "combats");
   assert.equal(combatReads.length, 1);
   assert.match(

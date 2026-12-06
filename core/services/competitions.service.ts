@@ -133,10 +133,14 @@ export default function createCompetitionsService(
   // DETAIL-1 : le contexte, la compétition et ses combats (avec leurs points) partent ensemble ;
   // rien n'est renvoyé tant que l'accès n'est pas vérifié.
   async function getCompetitionDetail(email: string, idCompetition: string): Promise<CompetitionDetail> {
-    const [context, competitionRecord, combatRows] = await Promise.all([
+    // CONV-008 : les coachs sont lus en parallèle ; une erreur ne prive que de leur nom.
+    const [context, competitionRecord, combatRows, coachNames] = await Promise.all([
       userContextService.getDomainUserContext(email),
       competitionsRepository.getById(idCompetition),
-      combatsRepository.listByCompetitionWithScores(idCompetition)
+      combatsRepository.listByCompetitionWithScores(idCompetition),
+      competitionsRepository.listCoachNamesForCompetition
+        ? competitionsRepository.listCoachNamesForCompetition(idCompetition).catch(() => [] as string[])
+        : Promise.resolve([] as string[])
     ]);
     const { judokas: contextJudokas, managedJudokaScope, domainUser } = context;
     const access = resolveJudokaDataAccess(domainUser, managedJudokaScope);
@@ -167,6 +171,10 @@ export default function createCompetitionsService(
     });
 
     const canEdit = canManageCompetition(domainUser, domainCompetition, managedJudokaScope);
+    // CONV-008 : la famille sait à quel coach s'adresser.
+    if (domainCompetition.convocation && coachNames.length) {
+      domainCompetition.convocation.coaches = [...coachNames].sort((a, b) => a.localeCompare(b, "fr"));
+    }
 
     return {
       competition: domainCompetition,

@@ -385,10 +385,8 @@ test("coach review saves automatically when leaving the field, and no objective 
     bundle,
     /v-if="showCoachAssessment && !competitionTiming\.isUpcoming" class="section coach-assessment-section"/
   );
-  assert.match(
-    client,
-    /state\.isCoach \|\| state\.isParent \|\| state\.currentCompetition\.coachReview/
-  );
+  // UIX-028 : la famille ne voit le bilan qu'une fois écrit.
+  assert.match(client, /state\.isCoach \|\| state\.currentCompetition\.coachReview/);
   assert.match(bundle, /id="coachReviewText"[^>]*@blur="saveCoachReview\(\)"/);
   assert.match(bundle, /\{\{ coachReviewText \}\}/);
   assert.doesNotMatch(bundle, /coach-assessment-save/);

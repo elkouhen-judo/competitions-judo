@@ -57,6 +57,8 @@ export interface CompetitionConvocation {
   /** "" sans date limite. */
   responseDeadline: string;
   message: string;
+  /** CONV-008 : prénom et nom des coachs du club, lus avec le détail de la compétition. */
+  coaches?: string[];
 }
 
 export interface CombatScore {

@@ -47,6 +47,8 @@
               <a class="convocation-map-link" :href="competitionConvocation.mapUrl" target="_blank" rel="noopener">Voir sur la carte</a>
             </p>
             <p v-if="competitionConvocation.message" id="competitionConvocationMessage" class="convocation-message">{{ competitionConvocation.message }}</p>
+            <!-- CONV-008 : la famille sait à quel coach s'adresser. -->
+            <p v-if="competitionConvocation.coachesLabel" id="competitionConvocationCoaches" class="field-hint">{{ competitionConvocation.coachesLabel }}</p>
             <div class="convocation-presence">
               <p id="competitionPresenceQuestion" class="convocation-question">Présence <span id="competitionPresenceStatus" :class="['ranking-status', competitionConvocation.statusClass]">{{ competitionConvocation.statusLabel }}</span></p>
               <p v-if="competitionConvocation.deadlineLabel" class="field-hint">{{ competitionConvocation.deadlineLabel }}</p>
@@ -176,7 +178,6 @@
             <div class="coach-assessment-label-row">
               <span v-if="coachReviewStatus" class="autosave-status" role="status">{{ coachReviewStatus }}</span>
             </div>
-            <p v-if="!canEditCoachAssessment && !coachReviewText" class="coach-assessment-empty">Le coach n'a pas encore écrit de bilan.</p>
             <textarea v-if="canEditCoachAssessment" id="coachReviewText" aria-label="Bilan coach" class="coach-assessment-textarea" v-model="coachReviewText" placeholder="Bilan après la compétition…" rows="2" @input="coachReviewStatus = ''" @blur="saveCoachReview()"></textarea>
             <p v-else-if="coachReviewText" class="coach-assessment-text">{{ coachReviewText }}</p>
           </div>

@@ -18,6 +18,8 @@
         <h2>Agenda FFJDA</h2>
         <p id="ffjudoAgendaLastSync" class="agenda-last-sync">{{ lastSyncLabel }}</p>
       </div>
+      <!-- AGD-024 : la famille consulte ; seule une compétition du club entre dans Ayumi. -->
+      <p v-if="!isCoach" id="ffjudoAgendaFamilyNote" class="subtitle agenda-family-note">Ayumi suit les compétitions où votre club vous inscrit : parlez-en à votre coach.</p>
       <div class="panel-body">
         <!-- AGD : filtres appliqués dans le navigateur sur les événements à venir. -->
         <!-- AGD-013 : cocher plusieurs UV garde les séances qui les proposent toutes. -->

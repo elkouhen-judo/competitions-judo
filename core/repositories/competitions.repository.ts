@@ -27,6 +27,8 @@ export interface CompetitionsRepository {
     excludedCompetitionId?: string
   ): Promise<CompetitionRow | null>;
   getById(idCompetition: string): Promise<CompetitionRow | null>;
+  /** CONV-008 : prénom et nom des coachs du club de sa compétition club ; [] hors compétition club. */
+  listCoachNamesForCompetition(idCompetition: string): Promise<string[]>;
   insert(competition: CompetitionModel, idCompetition: string): Promise<CompetitionRow | null>;
   detachAllFromClubCompetition(idClubCompetition: string): Promise<void>;
   removeAllFromClubCompetition(idClubCompetition: string): Promise<void>;
@@ -226,6 +228,19 @@ export default function createCompetitionsRepository(
     );
   }
 
+  async function listCoachNamesForCompetition(idCompetition: string): Promise<string[]> {
+    type Coach = { prenom?: string; nom?: string } | null;
+    type Row = { club_competitions?: { clubs?: { coach_clubs?: { judokas?: Coach }[] } | null } | null };
+    const row = await supabaseSelectOne<Row>(
+      "competitions",
+      `select=club_competitions(clubs(coach_clubs(judokas!coach_clubs_id_coach_fkey(prenom,nom))))&${eqFilter("id_competition", idCompetition)}`
+    );
+    const links = row?.club_competitions?.clubs?.coach_clubs || [];
+    return links
+      .map((link) => [link.judokas?.prenom, link.judokas?.nom].map((part) => String(part || "").trim()).filter(Boolean).join(" "))
+      .filter(Boolean);
+  }
+
   async function existsForJudoka(
     idJudoka: string,
     name?: string,
@@ -373,6 +388,7 @@ export default function createCompetitionsRepository(
     removeFromClubCompetition,
     existsForJudoka,
     getById,
+    listCoachNamesForCompetition,
     getOldestDate,
     insert,
     insertMany,

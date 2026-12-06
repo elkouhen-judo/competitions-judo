@@ -243,3 +243,15 @@ export function assertCompetitionCanContainCombat(
 ): void {
   createPersistedCompetition(competition).assertCanContainCombat(combat);
 }
+
+/**
+ * CONV-007 / STAT-30 : une participation « Absent », sans combat ni classement, n'a pas eu lieu
+ * pour le judoka : elle ne compte dans aucune statistique.
+ */
+export function isUnenteredAbsence(
+  competition: { presence?: unknown; result?: unknown; classement?: unknown },
+  hasCombat: boolean
+): boolean {
+  const result = String(competition.result ?? competition.classement ?? "").trim();
+  return String(competition.presence || "") === "ABSENT" && !result && !hasCombat;
+}

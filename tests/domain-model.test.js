@@ -2174,4 +2174,6 @@ test("CONV-007 : un résultat de saison sans classement dit si le judoka était 
       ["DONE", false]
     ]
   );
+  // STAT-30 : l'absence sans combat ni classement reste listée mais ne compte pas.
+  assert.equal(snapshot.seasonCompetitionCount, 2);
 });

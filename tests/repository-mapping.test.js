@@ -1369,3 +1369,33 @@ test("NOTIF-011 : le dépôt des compétitions lit les rappels à envoyer et not
   assert.match(patchQuery, /^id_competition=in\.\(COMP1,COMP2\)$/);
   assert.deepEqual(Object.keys(payload), ["rappel_veille_envoye_le"]);
 });
+
+test("CONV-008 : les coachs du club d'une compétition sont lus en une requête, sans e-mail", async () => {
+  const calls = [];
+  const competitionsRepository = createCompetitionsRepository(
+    createRepositoryDeps(calls, {
+      selectOneResult: {
+        club_competitions: {
+          clubs: {
+            coach_clubs: [
+              { judokas: { prenom: "Alex", nom: "MARTIN" } },
+              { judokas: null },
+              { judokas: { prenom: "Tom", nom: "" } }
+            ]
+          }
+        }
+      }
+    })
+  );
+  assert.deepEqual(await competitionsRepository.listCoachNamesForCompetition("COMP1"), [
+    "Alex MARTIN",
+    "Tom"
+  ]);
+  assert.deepEqual(calls, [
+    [
+      "selectOne",
+      "competitions",
+      "select=club_competitions(clubs(coach_clubs(judokas!coach_clubs_id_coach_fkey(prenom,nom))))&id_competition=eq.COMP1"
+    ]
+  ]);
+});
