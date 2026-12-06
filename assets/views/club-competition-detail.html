@@ -67,7 +67,8 @@
                     <span class="competition-card-date row-meta">{{ p.combatSummary }}</span>
                   </span>
                   <span v-if="p.result && !clubCompetitionParticipantsLocked" class="result-badge classement-badge" :class="p.resultClass">{{ p.result }}</span>
-                  <span v-if="clubCompetitionParticipantsLocked && !p.hasResult" class="row-tag row-tag-pending">À classer</span>
+                  <span v-if="clubCompetitionParticipantsLocked && p.isAbsentUnranked" class="row-tag">Absent</span>
+                  <span v-else-if="clubCompetitionParticipantsLocked && !p.hasResult" class="row-tag row-tag-pending">À classer</span>
                   <span v-if="!clubCompetitionParticipantsLocked" class="row-tag participant-presence-tag" :class="p.presenceClass">{{ p.presenceLabel }}</span>
                   <svg class="row-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                 </button>

@@ -2134,3 +2134,44 @@ test("BELT : la ceinture Bleu-Marron n'existe pas au judo ; elle n'est proposée
   assert.doesNotMatch(profileForm, /Bleu-Marron/);
   assert.deepEqual([...BELT_COLORS].slice(8, 10), ["Bleu", "Marron"]);
 });
+
+test("CONV-007 : un résultat de saison sans classement dit si le judoka était absent", () => {
+  const snapshot = buildJudokaProfileSnapshot({
+    judoka: { judokaId: "JUDO123", firstName: "Aya", lastName: "Martin" },
+    competitions: [
+      {
+        competitionId: "ABS",
+        name: "Coupe",
+        competitionDate: "2026-02-01",
+        result: "",
+        presence: "ABSENT"
+      },
+      {
+        competitionId: "TODO",
+        name: "Open",
+        competitionDate: "2026-01-10",
+        result: "",
+        presence: ""
+      },
+      {
+        competitionId: "DONE",
+        name: "Tournoi",
+        competitionDate: "2025-12-01",
+        result: "2e",
+        presence: "ABSENT"
+      }
+    ],
+    combats: [],
+    getCompetitionCategoryLabel: () => "",
+    getCurrentSeasonBounds: () => ({ start: "2025-09-01", end: "2026-08-31", label: "2025-2026" }),
+    isDateWithinSeason: (dateValue, bounds) => dateValue >= bounds.start && dateValue <= bounds.end
+  });
+  assert.deepEqual(
+    snapshot.competitionResults.map((result) => [result.competitionId, result.isAbsent]),
+    [
+      ["ABS", true],
+      ["TODO", false],
+      ["DONE", false]
+    ]
+  );
+});

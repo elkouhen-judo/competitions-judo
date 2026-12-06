@@ -44,6 +44,8 @@
     combatSummary: string;
     hasCombats: boolean;
     hasResult: boolean;
+    /** CONV-007 : absent et sans classement, rien à classer. */
+    isAbsentUnranked: boolean;
     presence: string;
     presenceLabel: string;
     presenceClass: string;
@@ -312,6 +314,7 @@
           combatSummary: formatCombatSummary(record),
           hasCombats,
           hasResult: Boolean(rawResult),
+          isAbsentUnranked: !rawResult && (known ? known.presence : participant.presence) === "ABSENT",
           ...toPresenceCard(known ? known.presence || "" : participant.presence)
         };
       });
@@ -347,9 +350,11 @@
       };
     });
     // V3 A : l'avancement du classement et le bilan du club sur la compétition.
+    // CONV-007 : un absent sans classement ne compte pas parmi les judokas à classer.
     const clubCompetitionProgress = window.Vue.computed(() => {
       const participants = clubCompetitionCurrentParticipants.value;
-      const total = participants.length;
+      const absents = participants.filter((p) => p.isAbsentUnranked).length;
+      const total = participants.length - absents;
       const ranked = participants.filter((p) => p.hasResult).length;
       const podiums = participants.filter((p) => ["1er", "2e", "3e"].includes(p.rawResult)).length;
       let wins = 0;
@@ -360,6 +365,7 @@
         losses += record ? Number(record.losses || 0) : 0;
       }
       const facts = [
+        absents ? `${absents} absent${absents > 1 ? "s" : ""}` : "",
         podiums ? `${podiums} podium${podiums > 1 ? "s" : ""}` : "",
         wins + losses ? `${wins} V · ${losses} D` : ""
       ];

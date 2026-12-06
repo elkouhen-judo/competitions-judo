@@ -42,6 +42,8 @@
     resultLabel: string;
     recordLabel: string;
     needsRanking: boolean;
+    /** CONV-007 : judoka absent, sans classement attendu. */
+    isAbsent: boolean;
     hasCoachReview: boolean;
     rankDotLabel: string;
     rankDotClass: string;
@@ -466,7 +468,9 @@
             String(competition.ownerJudokaId) === ownerId &&
             Boolean(competition.competitionDate) &&
             competition.competitionDate <= today &&
-            !cleanText(competition.result)
+            !cleanText(competition.result) &&
+            // CONV-007 : un judoka absent n'a pas de place à saisir.
+            competition.presence !== "ABSENT"
         )
         .sort((a, b) => b.competitionDate.localeCompare(a.competitionDate))[0];
       if (!pending) return null;
@@ -477,7 +481,8 @@
         question: mode === "judoka" ? `Quelle place à ${name} ?` : `Quelle place pour ${firstName} à ${name} ?`
       };
     });
-    // CONV-004 : la prochaine compétition qui attend la réponse de la famille, avant sa date limite.
+    // CONV-004 : la prochaine compétition qui attend la réponse de la famille, jusqu'à sa date limite
+    // ou, sans date limite, jusqu'au jour de la compétition.
     const homePendingPresence = window.Vue.computed(() => {
       const mode = getCurrentMode();
       if (mode !== "family" && mode !== "judoka") return null;
@@ -487,14 +492,8 @@
       const today = getTodayStr();
       const pending = state.competitions
         .filter((competition) => {
-          const deadline = competition.convocation ? competition.convocation.responseDeadline : "";
-          return (
-            String(competition.ownerJudokaId) === ownerId &&
-            Boolean(competition.clubCompetitionId) &&
-            Boolean(deadline) &&
-            today <= deadline &&
-            !competition.presence
-          );
+          const presence = window.KirokuScreenProjections.projectPresence(competition, today, false);
+          return String(competition.ownerJudokaId) === ownerId && presence.isOpen && !competition.presence;
         })
         .sort((a, b) => a.competitionDate.localeCompare(b.competitionDate))[0];
       if (!pending || !pending.convocation) return null;
@@ -504,7 +503,9 @@
         competitionId: String(pending.competitionId),
         question:
           mode === "judoka" ? `Confirmez votre présence à ${name}` : `Confirmez la présence ${ui.withDe(firstName)} à ${name}`,
-        deadlineLabel: `${ui.formatDateLong(pending.competitionDate)} · réponse au plus tard le ${ui.formatDateLong(pending.convocation.responseDeadline)}.`
+        deadlineLabel: pending.convocation.responseDeadline
+          ? `${ui.formatDateLong(pending.competitionDate)} · réponse au plus tard le ${ui.formatDateLong(pending.convocation.responseDeadline)}.`
+          : `${ui.formatDateLong(pending.competitionDate)} · réponse possible jusqu'au jour de la compétition.`
       };
     });
 
@@ -655,6 +656,8 @@
     });
 
     // Rond de tête de ligne : médaille dessinée, place, « ? » à saisir, ou rien pour une compétition à venir.
+    const ABSENT_RANK_DOT = { rankDotLabel: "–", rankDotClass: "" };
+
     function getRankDot(result: string, isUpcoming: boolean) {
       if (isUpcoming) return { rankDotLabel: "", rankDotClass: "medal-dot-upcoming" };
       if (!result) return { rankDotLabel: "?", rankDotClass: "medal-dot-pending" };
@@ -703,6 +706,8 @@
         const isUpcoming = c.competitionDate >= today;
         const record = state.combatRecords[String(c.competitionId)];
         const result = cleanText(c.result || "");
+        // CONV-007 : absent et sans classement, la compétition n'attend rien.
+        const isAbsent = !isUpcoming && !result && c.presence === "ABSENT";
         return {
           competitionId: c.competitionId || "",
           name: formatCompetitionName(c.name) || "Compétition",
@@ -711,9 +716,10 @@
           isUpcoming,
           resultLabel: ui.formatCompetitionRanking(result),
           recordLabel: record && record.total ? ui.formatRecord(record.wins, record.losses, record.draws) : "",
-          needsRanking: c.competitionDate < today && !result,
+          needsRanking: c.competitionDate < today && !result && !isAbsent,
+          isAbsent,
           hasCoachReview: Boolean(c.coachReview),
-          ...getRankDot(result, isUpcoming)
+          ...(isAbsent ? ABSENT_RANK_DOT : getRankDot(result, isUpcoming))
         };
       });
       return {
@@ -811,8 +817,11 @@
       const participantCount = linked.length;
       const rankedCount = linked.filter((competition) => cleanText(competition.result || "")).length;
       const podiumCount = linked.filter((competition) => ["1er", "2e", "3e"].includes(cleanText(competition.result || ""))).length;
-      // Un classement se saisit à partir du jour J.
-      const missingRankingCount = competitionDate <= today ? participantCount - rankedCount : 0;
+      // Un classement se saisit à partir du jour J ; un absent sans classement n'en attend pas (CONV-007).
+      const unrankedPresent = linked.filter(
+        (competition) => !cleanText(competition.result || "") && competition.presence !== "ABSENT"
+      ).length;
+      const missingRankingCount = competitionDate <= today ? unrankedPresent : 0;
       return { participantCount, rankedCount, podiumCount, missingRankingCount };
     }
 

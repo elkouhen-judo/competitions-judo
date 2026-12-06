@@ -27,6 +27,19 @@ function formatDay(format: Intl.DateTimeFormat, isoDate: string): string {
   return format.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+// CONV-007 : après la date limite, la famille ne peut plus répondre : on l'envoie vers le coach.
+function isDeadlinePassed(responseDeadline: string, today: string): boolean {
+  return Boolean(responseDeadline) && responseDeadline < today;
+}
+
+function closedParentBody(firstName: string, ending: string): string {
+  return `La date limite est passée : contactez le coach si ${firstName} participe${ending || "."}`;
+}
+
+function closedJudokaBody(ending: string): string {
+  return `La date limite est passée : contactez le coach si vous participez${ending || "."}`;
+}
+
 // Une date limite absente ou déjà passée n'est pas citée.
 function formatDeadline(responseDeadline: string, today: string): string {
   return responseDeadline && responseDeadline >= today ? ` avant le ${formatDay(deadlineFormat, responseDeadline)}` : "";
@@ -45,6 +58,7 @@ export function buildConvocationMessages(input: {
   }
   const title = `Convocation : ${input.competitionName}, ${formatDay(competitionDateFormat, input.competitionDate)}`;
   const deadline = formatDeadline(input.responseDeadline, input.today);
+  const closed = isDeadlinePassed(input.responseDeadline, input.today);
 
   return input.participations.flatMap((participation) => {
     const url = `/#/competition?competition=${encodeURIComponent(participation.competitionId)}`;
@@ -52,12 +66,22 @@ export function buildConvocationMessages(input: {
     const toParents = (input.parentIdsByChild[participation.judokaId] || []).map((parentId) => ({
       recipientJudokaId: parentId,
       title,
-      body: `Confirmez la présence de ${participation.firstName}${deadline}`,
+      body: closed
+        ? closedParentBody(participation.firstName, "")
+        : `Confirmez la présence de ${participation.firstName}${deadline}`,
       url,
       tag
     }));
     const toJudoka = participation.hasAccount
-      ? [{ recipientJudokaId: participation.judokaId, title, body: `Confirmez votre présence${deadline}`, url, tag }]
+      ? [
+          {
+            recipientJudokaId: participation.judokaId,
+            title,
+            body: closed ? closedJudokaBody("") : `Confirmez votre présence${deadline}`,
+            url,
+            tag
+          }
+        ]
       : [];
     return [...toJudoka, ...toParents];
   });
@@ -100,12 +124,18 @@ export function buildReminderMessages(input: {
             : ""
           : formatDeadline(participation.responseDeadline, input.today);
       const ending = input.kind === "veille" || !isPresent ? suffix : "";
+      // CONV-007 : sans réponse après la date limite, le rappel ne demande plus de confirmer.
+      const closed = !isPresent && isDeadlinePassed(participation.responseDeadline, input.today);
       const parentBody = isPresent
         ? `${participation.firstName} est ${expected(participation.gender)}${ending || "."}`
-        : `Confirmez la présence de ${participation.firstName}${ending}`;
+        : closed
+          ? closedParentBody(participation.firstName, ending)
+          : `Confirmez la présence de ${participation.firstName}${ending}`;
       const judokaBody = isPresent
         ? `Vous êtes ${expected(participation.gender)}${ending || "."}`
-        : `Confirmez votre présence${ending}`;
+        : closed
+          ? closedJudokaBody(ending)
+          : `Confirmez votre présence${ending}`;
       const url = `/#/competition?competition=${encodeURIComponent(participation.competitionId)}`;
       const tag = `rappel-${input.kind}-${participation.competitionId}`;
       const toJudoka = participation.hasAccount

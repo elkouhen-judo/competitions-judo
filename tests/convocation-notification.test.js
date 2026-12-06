@@ -99,7 +99,7 @@ test("NOTIF : un parent de deux enfants inscrits reçoit deux messages distincts
   );
 });
 
-test("NOTIF : une date limite déjà passée n'est plus citée", () => {
+test("CONV-007 : inscrit après la date limite, la famille est envoyée vers le coach", () => {
   const [message] = buildConvocationMessages({
     ...BASE,
     today: "2026-12-11",
@@ -108,7 +108,7 @@ test("NOTIF : une date limite déjà passée n'est plus citée", () => {
     ],
     parentIdsByChild: { LEA: ["P1"] }
   });
-  assert.equal(message.body, "Confirmez la présence de Léa");
+  assert.equal(message.body, "La date limite est passée : contactez le coach si Léa participe.");
 });
 
 const REMINDER = {
@@ -190,9 +190,49 @@ test("NOTIF-010 : la veille, le rappel donne le lieu, et s'en passe sans lieu", 
     messages.map((message) => [message.title, message.body, message.tag]),
     [
       ["Demain : Tournoi de Nantes", "Léa est attendue · Gymnase du Breil", "rappel-veille-COMP1"],
-      ["Demain : Tournoi de Nantes", "Confirmez la présence de Tom", "rappel-veille-COMP2"]
+      [
+        "Demain : Tournoi de Nantes",
+        "La date limite est passée : contactez le coach si Tom participe.",
+        "rappel-veille-COMP2"
+      ]
     ]
   );
+});
+
+test("CONV-007 : après la date limite, les rappels sans réponse ne demandent plus de confirmer", () => {
+  const veille = buildReminderMessages({
+    kind: "veille",
+    participations: [{ ...REMINDER, hasAccount: true }],
+    parentIdsByChild: { LEA: ["P1"] },
+    today: "2026-12-11"
+  });
+  assert.deepEqual(
+    veille.map((message) => [message.recipientJudokaId, message.body]),
+    [
+      [
+        "LEA",
+        "La date limite est passée : contactez le coach si vous participez · Gymnase du Breil"
+      ],
+      ["P1", "La date limite est passée : contactez le coach si Léa participe · Gymnase du Breil"]
+    ]
+  );
+  const j5 = buildReminderMessages({
+    kind: "j5",
+    participations: [{ ...REMINDER, responseDeadline: "2026-12-05" }],
+    parentIdsByChild: { LEA: ["P1"] },
+    today: "2026-12-07"
+  });
+  assert.equal(j5[0].body, "La date limite est passée : contactez le coach si Léa participe.");
+});
+
+test("CONV-007 : sans date limite, la veille demande encore la réponse", () => {
+  const [message] = buildReminderMessages({
+    kind: "veille",
+    participations: [{ ...REMINDER, responseDeadline: "" }],
+    parentIdsByChild: { LEA: ["P1"] },
+    today: "2026-12-11"
+  });
+  assert.equal(message.body, "Confirmez la présence de Léa · Gymnase du Breil");
 });
 
 test("NOTIF-009 : un judoka absent n'est jamais rappelé", () => {

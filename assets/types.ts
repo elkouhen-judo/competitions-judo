@@ -707,6 +707,8 @@ export interface JudokaProfileViewModel {
     date: string;
     result: string;
     needsRanking: boolean;
+    /** CONV-007 : judoka absent, sans classement attendu. */
+    isAbsent: boolean;
     combatRecord: string;
     countdown: string;
     whenLabel: string;

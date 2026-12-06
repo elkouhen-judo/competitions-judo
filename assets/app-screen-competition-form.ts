@@ -68,7 +68,14 @@
       const today = ui.getCurrentLocalDate();
       const toItem = (competition: (typeof state.competitions)[number]) => {
         const isPast = competition.competitionDate < today;
-        const ranking = competition.result ? ui.formatCompetitionRanking(competition.result) : isPast ? "Classement à saisir" : "";
+        const absent = !competition.result && competition.presence === "ABSENT";
+        const ranking = competition.result
+          ? ui.formatCompetitionRanking(competition.result)
+          : isPast
+            ? absent
+              ? "Absent"
+              : "Classement à saisir"
+            : "";
         return {
           competitionId: String(competition.competitionId),
           name: formatCompetitionName(competition.name) || "Compétition",
@@ -160,6 +167,10 @@
     const competitionResult = window.Vue.computed(() => {
       return competitionDetailProjection.value?.competitionResult ?? "";
     });
+    // CONV-007 : un judoka absent n'a pas de classement à saisir ; les places restent proposées.
+    const competitionIsAbsent = window.Vue.computed(
+      () => !competitionResult.value && state.currentCompetition?.presence === "ABSENT"
+    );
     const competitionAiAnalysis = window.Vue.computed(() => competitionDetailProjection.value?.competitionAiAnalysis ?? "");
     const canEditCompetition = window.Vue.computed(() => competitionDetailProjection.value?.canEditCompetition ?? false);
     const canManageCombat = window.Vue.computed(
@@ -305,6 +316,7 @@
           ageWeightLabel,
           competitionLevel,
           competitionResult,
+          competitionIsAbsent,
           competitionAiAnalysis,
           canEditCompetition,
           canManageCombat,

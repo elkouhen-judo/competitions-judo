@@ -62,11 +62,12 @@
         </div>
 
         <!-- FICHE-5 : le classement en premier, mis en avant tant qu'il n'est pas saisi. -->
-        <div v-if="showRankingSection" id="competitionRankingSection" class="section competition-ranking-section" :class="{ 'ranking-pending': !competitionResult }">
+        <!-- CONV-007 : absent, le classement n'est pas attendu ; une place reste possible s'il a combattu. -->
+        <div v-if="showRankingSection" id="competitionRankingSection" class="section competition-ranking-section" :class="{ 'ranking-pending': !competitionResult && !competitionIsAbsent }">
           <div class="section-heading">
             <div>
-              <h3>Classement <span id="competitionRankingStatus" :class="['ranking-status', competitionResult ? 'ranking-status-done' : 'ranking-status-todo']">{{ competitionResult ? "Enregistré" : "À saisir" }}</span></h3>
-              <p v-if="!competitionResult" class="subtitle">Touchez la place obtenue.</p>
+              <h3>Classement <span id="competitionRankingStatus" :class="['ranking-status', competitionResult ? 'ranking-status-done' : competitionIsAbsent ? 'ranking-status-muted' : 'ranking-status-todo']">{{ competitionResult ? "Enregistré" : competitionIsAbsent ? "Absent" : "À saisir" }}</span></h3>
+              <p v-if="!competitionResult" class="subtitle">{{ competitionIsAbsent ? "Touchez une place seulement s'il a finalement combattu." : "Touchez la place obtenue." }}</p>
             </div>
           </div>
           <div class="choice-chips" role="radiogroup" aria-label="Classement de la compétition">

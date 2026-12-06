@@ -319,7 +319,7 @@ for (const [name, viewport] of VIEWPORTS) {
   });
 }
 
-function familyScenario({ childClubId, extraCompetitions = [] }) {
+function familyScenario({ childClubId, extraCompetitions = [], linkedExtra = {} }) {
   const parent = person("p-1", "Claire", { profileType: "PARENT", clubId: "" });
   const child = person("j-hugo", "Hugo", { clubId: childClubId, accountEmail: "" });
   const linked = {
@@ -332,7 +332,8 @@ function familyScenario({ childClubId, extraCompetitions = [] }) {
     weightCategory: "",
     level: "Régional",
     result: "",
-    coachReview: ""
+    coachReview: "",
+    ...linkedExtra
   };
   return (request) => {
     if (request.method === "getInitialData") {
@@ -421,6 +422,65 @@ for (const [name, viewport] of VIEWPORTS) {
       "p-hugo",
       "3e"
     ]);
+  });
+}
+
+// CONV-007 : CONV7_SHOT=before|after préfixe les captures ; les assertions portent sur « after ».
+const CONV7_SHOT = process.env.CONV7_SHOT || "after";
+
+for (const [name, viewport] of VIEWPORTS) {
+  test(`CONV-007 : un enfant absent n'est plus à classer et une convocation sans date limite attend la réponse sur ${name}`, async (t) => {
+    const upcoming = {
+      competitionId: "p-hugo-noel",
+      clubCompetitionId: "cc-2",
+      ownerJudokaId: "j-hugo",
+      name: "Tournoi de Noël",
+      competitionDate: localDate(10),
+      ageCategory: "Minime",
+      weightCategory: "",
+      level: "Départemental",
+      result: "",
+      coachReview: "",
+      presence: "",
+      convocation: { place: "Gymnase du Breil", responseDeadline: "", message: "" }
+    };
+    const { page } = await openApp(
+      t,
+      familyScenario({
+        childClubId: CLUB.clubId,
+        linkedExtra: { presence: "ABSENT" },
+        extraCompetitions: [upcoming]
+      }),
+      "claire@example.com",
+      viewport
+    );
+    await page.waitForTimeout(300);
+    if (CONV7_SHOT === "after") {
+      await expect(page.locator("#homePendingRanking")).toHaveCount(0);
+      const presence = page.locator("#homePendingPresence");
+      await expect(presence).toContainText("Confirmez la présence");
+      await expect(presence).toContainText("Tournoi de Noël");
+      await expect(presence).toContainText("réponse possible jusqu'au jour de la compétition");
+      const absentRow = page.locator(".result-row").filter({ hasText: "Coupe d'automne" });
+      await expect(absentRow.locator(".row-tag")).toHaveText("Absent");
+    }
+    await page.screenshot({
+      path: `output/playwright/conv007-${CONV7_SHOT}-famille-${name}-01-accueil.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+    await page.locator(".result-row").filter({ hasText: "Coupe d'automne" }).click();
+    await page.locator("#competitionView").waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    if (CONV7_SHOT === "after") {
+      await expect(page.locator("#competitionRankingStatus")).toHaveText("Absent");
+      await expect(page.locator("#competitionRankingSection")).not.toHaveClass(/ranking-pending/);
+    }
+    await page.screenshot({
+      path: `output/playwright/conv007-${CONV7_SHOT}-famille-${name}-02-competition.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
   });
 }
 

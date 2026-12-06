@@ -76,7 +76,8 @@ export function buildJudokaProfileSnapshot({
     weightCategory: c.weightCategory || "",
     resultBadge: getCompetitionResultBadge(c.result),
     combatRecord: getCompetitionCombatRecord(seasonCombats, c.competitionId),
-    isUpcoming: isUpcomingCompetition(c, today)
+    isUpcoming: isUpcomingCompetition(c, today),
+    isAbsent: !c.result && c.presence === "ABSENT"
   }));
 
   const lastCompetitionSummary: JudokaProfileLastCompetition | null = lastCompetition

@@ -141,6 +141,7 @@
                 </span>
                 <span v-if="result.countdown" class="row-tag" :title="result.whenLabel">{{ result.countdown }}</span>
                 <span v-else-if="result.needsRanking" class="row-tag row-tag-pending">À saisir</span>
+                <span v-else-if="result.isAbsent" class="row-tag">Absent</span>
               </button>
             </div>
             <div v-if="competitionResultsTotalPages > 1" class="list-summary">

@@ -301,13 +301,14 @@
                 <h3 class="section-title">{{ group.key === "past" ? "Compétitions passées" : "À venir" }}</h3>
                 <div class="row-list">
                   <button v-for="competition in group.items" :key="competition.competitionId" type="button" class="result-row" @click="openCompetition(competition.competitionId)">
-                    <span class="medal-dot" :class="competition.rankDotClass" :aria-label="competition.needsRanking ? 'Classement à saisir' : competition.resultLabel || null" :role="competition.isUpcoming ? null : 'img'"><template v-if="competition.isUpcoming"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg></template><template v-else>{{ competition.rankDotLabel }}</template></span>
+                    <span class="medal-dot" :class="competition.rankDotClass" :aria-label="competition.needsRanking ? 'Classement à saisir' : competition.isAbsent ? 'Absent' : competition.resultLabel || null" :role="competition.isUpcoming ? null : 'img'"><template v-if="competition.isUpcoming"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg></template><template v-else>{{ competition.rankDotLabel }}</template></span>
                     <span class="row-copy">
                       <span class="row-title">{{ competition.name }}</span>
                       <span class="row-meta">{{ competition.dateLabel }}<template v-if="competition.recordLabel"> · {{ competition.recordLabel }}</template></span>
                     </span>
                     <span v-if="competition.whenLabel" class="row-tag">{{ competition.whenLabel }}</span>
                     <span v-else-if="competition.needsRanking" class="row-tag row-tag-pending">À saisir</span>
+                    <span v-else-if="competition.isAbsent" class="row-tag">Absent</span>
                     <span v-else-if="competition.hasCoachReview" class="row-tag">Bilan coach</span>
                   </button>
                 </div>

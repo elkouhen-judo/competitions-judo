@@ -103,7 +103,7 @@ const clubCompetitions = [
   cc("cc-dept", "Championnat départemental", -13),
   cc("cc-reze", "Tournoi de Rezé", -24)
 ];
-const entry = (ccId, owner, result = "") => {
+const entry = (ccId, owner, result = "", presence = "") => {
   const event = clubCompetitions.find((item) => item.clubCompetitionId === ccId);
   return {
     competitionId: `${ccId}-${owner}`,
@@ -115,6 +115,7 @@ const entry = (ccId, owner, result = "") => {
     weightCategory: "",
     level: "Départemental",
     result,
+    presence,
     coachReview: ""
   };
 };
@@ -122,7 +123,8 @@ const competitions = [
   entry("cc-noel", "j-hugo"),
   entry("cc-noel", "j-lea"),
   entry("cc-herblain", "j-noah"),
-  entry("cc-coupe", "j-hugo"),
+  // CONV-007 : Hugo était absent à la Coupe : rien à classer pour lui.
+  entry("cc-coupe", "j-hugo", "", "ABSENT"),
   entry("cc-coupe", "j-lea", "1er"),
   entry("cc-coupe", "j-ines", "3e"),
   entry("cc-dept", "j-malo", "2e"),
@@ -380,6 +382,44 @@ for (const [name, viewport] of VIEWPORTS) {
         ]
       );
     }
+  });
+}
+
+for (const [name, viewport] of VIEWPORTS) {
+  test(`CONV-007 : un absent n'est plus à classer côté coach sur ${name}`, async (t) => {
+    const page = await openTab(t, viewport, "Accueil");
+    await page.waitForTimeout(300);
+    if (ASSERT) {
+      const todo = page.getByRole("region", { name: /À faire/ });
+      await expect(todo).toContainText("Tournoi de Rezé");
+      await expect(todo).not.toContainText("Coupe de Loire-Atlantique");
+      await expect(page.locator("#homeView")).toContainText("1 classement vous attend");
+    }
+    await page.screenshot({
+      path: `output/playwright/conv007-${SHOT}-coach-${name}-01-accueil.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+    await page.getByRole("button", { name: "Compétitions", exact: true }).click();
+    await page
+      .locator("#clubCompetitionsList .competition-open-button")
+      .filter({ hasText: "Coupe de Loire-Atlantique" })
+      .click();
+    const detail = page.locator("#clubCompetitionDetailView");
+    await detail.waitFor({ state: "visible" });
+    await page.waitForTimeout(300);
+    if (ASSERT) {
+      await expect(detail).toContainText("2 classés sur 2");
+      await expect(detail).toContainText("Tous classés");
+      await expect(detail).toContainText("1 absent");
+      const hugo = detail.locator(".participant-card").filter({ hasText: "Hugo" });
+      await expect(hugo.locator(".row-tag")).toHaveText("Absent");
+    }
+    await page.screenshot({
+      path: `output/playwright/conv007-${SHOT}-coach-${name}-02-detail.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
   });
 }
 

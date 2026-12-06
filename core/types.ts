@@ -449,6 +449,8 @@ export interface SeasonCompetitionResult {
   combatRecord: CompetitionCombatRecord;
   /** STA-008 : compétition pas encore disputée, hors bilan de la saison. */
   isUpcoming?: boolean;
+  /** CONV-007 : judoka absent, sans classement attendu. */
+  isAbsent?: boolean;
 }
 
 export interface JudokaProfileLastCompetition {

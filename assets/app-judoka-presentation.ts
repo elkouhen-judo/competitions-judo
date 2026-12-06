@@ -143,16 +143,18 @@
       competitionResults: (competitionResults || []).map((result: JudokaProfile["competitionResults"][number]) => {
         const ranking = formatCompetitionRanking(result.result);
         const isUpcoming = Boolean(result.isUpcoming);
+        const isAbsent = !isUpcoming && !ranking && Boolean(result.isAbsent);
         return {
           competitionId: result.competitionId || "",
           name: formatCompetitionName(result.name) || "Compétition",
           date: formatDate(result.competitionDate),
-          result: ranking || (isUpcoming ? "" : "Classement à saisir"),
-          needsRanking: !isUpcoming && !ranking,
+          result: ranking || (isUpcoming ? "" : isAbsent ? "Absent" : "Classement à saisir"),
+          needsRanking: !isUpcoming && !ranking && !isAbsent,
+          isAbsent,
           combatRecord: formatCombatRecord(result.combatRecord),
           countdown: isUpcoming && formatCountdown ? formatCountdown(result.competitionDate) : "",
           whenLabel: isUpcoming ? formatWhenLabel(result.competitionDate, formatRelativeDay) : "",
-          ...getRankDot(ranking, isUpcoming)
+          ...(isAbsent ? { rankDotLabel: "–", rankDotClass: "" } : getRankDot(ranking, isUpcoming))
         };
       }),
       hasCompetitionResults: Boolean((competitionResults || []).length)
