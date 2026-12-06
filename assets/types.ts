@@ -23,6 +23,8 @@ export interface RuntimeConfig {
   supabaseAnonKey?: string;
   /** NOTIF : clé publique Web Push ; vide = notifications indisponibles. */
   vapidPublicKey?: string;
+  /** NAV-8 : adresse du lien « Contact » (RGPD_CONTACT_EMAIL) ; vide = lien masqué. */
+  contactEmail?: string;
 }
 
 export interface SessionLike {

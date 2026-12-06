@@ -2,15 +2,13 @@ import { detectAgeCategory, detectCompetitionLevel } from "../domain/ffjudo/comp
 import { detectGrades } from "../domain/ffjudo/grade";
 import { detectUvs } from "../domain/ffjudo/uv";
 import type { FfjudoEventsRepository } from "../repositories/ffjudo-events.repository";
-import type { FfjudoEventRow, JudokaRow } from "../repositories/types";
+import type { FfjudoEventRow } from "../repositories/types";
 import type { UserContextService } from "./user-context.service";
 import type { FfjudoAgenda, FfjudoAgendaEvent, RpcMethods } from "../types";
 
 export interface FfjudoAgendaServiceDeps {
   repository: Pick<FfjudoEventsRepository, "listUpcoming" | "getLastSuccessfulRun">;
   userContextService: Pick<UserContextService, "getIdentity">;
-  /** AGD-001 : l'agenda est réservé aux coachs. */
-  isCoach: (user: JudokaRow) => boolean;
   now: () => Date;
 }
 
@@ -42,16 +40,15 @@ function toAgendaEvent(row: FfjudoEventRow): FfjudoAgendaEvent {
   };
 }
 
-/** Agenda FFJDA : lecture des événements à venir, réservée aux coachs (AGD-001). */
+/** Agenda FFJDA : lecture des événements à venir, ouverte à tout compte connu (AGD-001). */
 export default function createFfjudoAgendaService({
   repository,
   userContextService,
-  isCoach,
   now
 }: FfjudoAgendaServiceDeps) {
   async function getFfjudoEvents(email: string): Promise<FfjudoAgenda> {
     const identity = await userContextService.getIdentity(email);
-    if (!identity || !isCoach(identity.user)) {
+    if (!identity) {
       throw new Error("Accès refusé.");
     }
     const [rows, lastRun] = await Promise.all([

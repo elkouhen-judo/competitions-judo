@@ -512,7 +512,7 @@ function createInitialState(): KirokuAppState {
         screens.coachDashboard.showCoachDashboard();
         return;
       }
-      if (restored.viewId === "ffjudoAgendaView" && state.isCoach) {
+      if (restored.viewId === "ffjudoAgendaView") {
         screens.ffjudoAgenda.showFfjudoAgenda();
         return;
       }
@@ -1631,6 +1631,7 @@ function createInitialState(): KirokuAppState {
         openPersonalSpace: () => screens.home.setHomeMode("judoka"),
         openFamilySpace: () => screens.home.setHomeMode("family"),
         openAccessManagement: () => screens.admins.showAdminsManagement(),
+        openFamilyAgenda: () => screens.ffjudoAgenda.showFfjudoAgenda(),
         togglePush: () => (pushStatus.state === "on" ? push.disable() : push.enable())
       },
       {
@@ -1641,6 +1642,13 @@ function createInitialState(): KirokuAppState {
         showFamilyLink: window.Vue.computed(() => state.isCoach && state.isParent),
         // CLUBADM-001 : l'admin global ou l'admin d'au moins un club gère les accès.
         showAdminLink: window.Vue.computed(() => state.isAdmin || state.adminClubIds.length > 0),
+        // AGD-001 : le coach a l'onglet « Agenda » ; parents et judokas passent par le menu.
+        showAgendaLink: window.Vue.computed(() => !state.isCoach),
+        // NAV-8 : sans adresse configurée, pas de lien « Contact ».
+        contactHref: window.Vue.computed(() => {
+          const email = String(runtimeConfig.contactEmail || "").trim();
+          return email ? `mailto:${email}` : "";
+        }),
         pushMenuLabel: window.Vue.computed(() => PUSH_MENU_LABELS[pushStatus.state]),
         pushMenuDisabled: window.Vue.computed(() => pushStatus.state === "denied")
       }

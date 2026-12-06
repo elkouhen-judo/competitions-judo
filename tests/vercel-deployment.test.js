@@ -1077,6 +1077,17 @@ test("NOTIF : la clé publique VAPID est transmise au navigateur, vide sans conf
   if (saved !== undefined) process.env.VAPID_PUBLIC_KEY = saved;
 });
 
+test("NAV-8 : l'adresse de contact vient de RGPD_CONTACT_EMAIL, vide sans configuration", () => {
+  assert.match(
+    renderAppWithEnv({ RGPD_CONTACT_EMAIL: " contact@example.com " }),
+    /contactEmail: "contact@example\.com"/
+  );
+  const saved = process.env.RGPD_CONTACT_EMAIL;
+  delete process.env.RGPD_CONTACT_EMAIL;
+  assert.match(renderAppWithEnv({}), /contactEmail: ""/);
+  if (saved !== undefined) process.env.RGPD_CONTACT_EMAIL = saved;
+});
+
 test("NOTIF : le service worker vise la fenêtre de l'application et refuse les adresses externes", () => {
   assert.match(serviceWorkerSource, /new URL\(client\.url\)\.pathname === "\/"/);
   assert.match(serviceWorkerSource, /!data\.url\.startsWith\("\/\/"\)/);

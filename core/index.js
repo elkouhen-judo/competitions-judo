@@ -312,7 +312,6 @@ const registrationService = createRegistrationService({
 const ffjudoAgendaService = createFfjudoAgendaService({
   repository: ffjudoEventsRepository,
   userContextService,
-  isCoach: (user) => permissions.isCoach(toCanonicalJudoka(user)),
   now: () => new Date()
 });
 

@@ -47,6 +47,8 @@
     showUnlabeledGrades: boolean;
     /** AGD-021 : panneau des filtres, replié à l'ouverture. */
     filtersOpen: boolean;
+    /** AGD-001 : onglets coach et « Créer la compétition » pour le coach seul. */
+    isCoach: boolean;
   }
 
   const defaultAgendaViewState: AgendaViewState = {
@@ -58,7 +60,8 @@
     events: [],
     filters: { ligue: "", type: "", month: "", uvs: [], search: "" },
     showUnlabeledGrades: false,
-    filtersOpen: false
+    filtersOpen: false,
+    isCoach: false
   };
 
   // AGD-022 : titres, villes et organisateurs en casse normale ; les sigles (CD56, UV2, FFJDA) restent.
@@ -320,6 +323,7 @@
           showCoachCompetitions: () => showCoachHomeMode("coach"),
           showCoachJudoka: () => showCoachHomeMode("coachJudoka"),
           showCoachDashboard: () => app.screens.coachDashboard.showCoachDashboard(),
+          showHome: () => app.showHome?.(),
           retryFfjudoAgenda: () => fetchAgenda(),
           createCompetitionFromEvent,
           clearFfjudoAgendaFilters,
@@ -395,6 +399,7 @@
 
     function showFfjudoAgenda() {
       const current = ensureViewModel();
+      current.isCoach = app.state.isCoach;
       ui.showView("ffjudoAgendaView");
       // Hors connexion, la liste déjà chargée pendant la session reste affichée.
       if (current.loaded && !app.state.isOnline) {

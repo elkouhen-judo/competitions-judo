@@ -214,6 +214,7 @@ This specification does not redefine product behavior already described in `docs
 - **CFG-015**: `CRON_SECRET` is required for `/api/ffjudo-sync`; Vercel sends it to the cron call. Each environment has its own value.
 - **CFG-014**: Local Supabase backups shall use environment-specific PostgreSQL connection strings stored outside Git, retain seven timestamped backup directories, and require explicit confirmation before restoration.
 - **CFG-016** (NOTIF): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (`mailto:` or `https:` URL) enable Web Push; each environment has its own key pair, set in Vercel outside Terraform. When one is missing, no notification is sent and the activation entry is hidden. `VAPID_PUBLIC_KEY` reaches the browser through `KIROKU_RUNTIME_CONFIG.vapidPublicKey`; the private key never does.
+- **CFG-017** (NAV-8): `RGPD_CONTACT_EMAIL`, set in Vercel and never versioned, is the contact address of « Données personnelles » and of the account menu « Contact ». It reaches the browser through `KIROKU_RUNTIME_CONFIG.contactEmail`; when empty, the page asks to go through the coach and the menu shows no « Contact ».
 
 ### 3.7 Backup and restoration
 

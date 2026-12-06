@@ -52,7 +52,7 @@ const judoka = {
   registrationSeason: 2026
 };
 
-// AGD-001 : l'agenda est réservé aux coachs.
+// AGD-001 : l'agenda est un onglet du coach ; parents et judokas l'ouvrent depuis le menu.
 const coach = {
   ...judoka,
   judokaId: "c-tom",
@@ -172,7 +172,7 @@ async function startServer(handle) {
       return;
     }
     if (route === "/") {
-      const runtime = `window.KIROKU_RUNTIME_CONFIG={runtime:"vercel",appUrl:${JSON.stringify(`http://127.0.0.1:${server.address().port}`)},supabaseUrl:"http://supabase.test",supabaseAnonKey:"anon-key"};`;
+      const runtime = `window.KIROKU_RUNTIME_CONFIG={runtime:"vercel",appUrl:${JSON.stringify(`http://127.0.0.1:${server.address().port}`)},supabaseUrl:"http://supabase.test",supabaseAnonKey:"anon-key",contactEmail:"contact@example.com"};`;
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(renderIndexHtml().replace("</head>", `<script>${runtime}</script></head>`));
       return;
@@ -232,7 +232,6 @@ const VIEWPORTS = [
 test("agenda: the view, its coach tab and its script are shipped without native dialogs", () => {
   const html = renderIndexHtml();
   assert.match(html, /<section id="ffjudoAgendaView" class="panel hidden"/);
-  assert.doesNotMatch(html, /openFfjudoAgenda/);
   assert.match(
     html,
     /class="mode-tab mode-tab-active" aria-current="page"><svg[^>]*class="mode-tab-icon"[\s\S]*?<span>Agenda<\/span><\/button>/
@@ -505,22 +504,49 @@ for (const [name, viewport] of VIEWPORTS) {
   });
 }
 
-test("AGD-001 : un judoka ne voit pas l'agenda dans le menu du compte", async (t) => {
-  const { page, rpc } = await openHome(
-    t,
-    scenario([{ events: EVENTS, lastSyncAt: LAST_SYNC }], judoka),
-    {
-      width: 375,
-      height: 812
-    }
-  );
-  await expect(page.getByRole("menuitem", { name: "Données personnelles" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Agenda FFJDA" })).toHaveCount(0);
-  await expect(
-    page.locator("#homeView").getByRole("button", { name: "Agenda", exact: true })
-  ).toHaveCount(0);
-  assert.equal(rpc.filter((request) => request.method === "getFfjudoEvents").length, 0);
-});
+for (const [name, viewport] of VIEWPORTS) {
+  test(`AGD-001 : un judoka ouvre l'agenda depuis le menu, sans créer de compétition (${name})`, async (t) => {
+    const { page, rpc } = await openHome(
+      t,
+      scenario([{ events: EVENTS, lastSyncAt: LAST_SYNC }], judoka),
+      viewport
+    );
+    // NAV-8 : le contact par e-mail est dans le menu du compte.
+    await expect(page.getByRole("menuitem", { name: "Contact" })).toHaveAttribute(
+      "href",
+      "mailto:contact@example.com"
+    );
+    await page.screenshot({
+      path: `output/playwright/agenda-famille-after-${name}-01-menu.png`,
+      animations: "disabled"
+    });
+    assert.equal(rpc.filter((request) => request.method === "getFfjudoEvents").length, 0);
+    await expect(
+      page.locator("#homeView").getByRole("button", { name: "Agenda", exact: true })
+    ).toHaveCount(0);
+
+    await page.getByRole("menuitem", { name: "Agenda FFJDA" }).click();
+    const view = page.locator("#ffjudoAgendaView");
+    await expect(view).toBeVisible();
+    await expect(view.locator(".agenda-card")).toHaveCount(3);
+    await expect(view.locator(".coach-sub-tabs")).toHaveCount(0);
+    await expect(view.getByRole("button", { name: "Créer la compétition" })).toHaveCount(0);
+    await expect(view.getByRole("link", { name: /ffjudo\.com/ }).first()).toBeVisible();
+    await page.screenshot({
+      path: `output/playwright/agenda-famille-after-${name}-02-agenda.png`,
+      fullPage: true,
+      animations: "disabled"
+    });
+
+    // VCL-020 : un rechargement rouvre l'agenda.
+    await page.reload();
+    await expect(view).toBeVisible();
+    await expect(view.locator(".agenda-card")).toHaveCount(3);
+
+    await view.getByRole("button", { name: "Retour" }).click();
+    await expect(page.locator("#homeView")).toBeVisible();
+  });
+}
 
 const UV_SESSIONS = [
   {

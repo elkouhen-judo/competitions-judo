@@ -31,8 +31,11 @@
             <button v-if="showPersonalSpaceLink" type="button" role="menuitem" @click="openPersonalSpace()">Mon espace</button>
             <button v-if="showFamilyLink" type="button" role="menuitem" @click="openFamilySpace()">Ma famille</button>
             <button v-if="showAdminLink" type="button" role="menuitem" @click="openAccessManagement()">Gestion des accès</button>
+            <button v-if="showAgendaLink" id="agendaMenuLink" type="button" role="menuitem" @click="openFamilyAgenda()">Agenda FFJDA</button>
             <!-- NOTIF-001 : activation volontaire, appareil par appareil. -->
             <button v-if="pushMenuLabel" id="pushToggleButton" type="button" role="menuitem" :disabled="pushMenuDisabled" @click="togglePush()">{{ pushMenuLabel }}</button>
+            <!-- NAV-8 : contact par e-mail (RGPD_CONTACT_EMAIL), pour tous les profils. -->
+            <a v-if="contactHref" id="contactLink" :href="contactHref" role="menuitem">Contact</a>
             <a id="aboutLink" href="/a-propos" role="menuitem">À propos d'Ayumi</a>
             <a id="privacyLink" href="/confidentialite" role="menuitem">Données personnelles</a>
             <button id="logoutButton" type="button" role="menuitem" @click="logoutUser()">Se déconnecter</button>

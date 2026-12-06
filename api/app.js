@@ -124,7 +124,8 @@ function handler(req, res) {
       appUrl: ${JSON.stringify(escapeScriptString(getRuntimeAppUrl(req)))},
       supabaseUrl: ${JSON.stringify(escapeScriptString(process.env.SUPABASE_URL))},
       supabaseAnonKey: ${JSON.stringify(escapeScriptString(process.env.SUPABASE_ANON_KEY))},
-      vapidPublicKey: ${JSON.stringify(escapeScriptString(process.env.VAPID_PUBLIC_KEY || ""))}
+      vapidPublicKey: ${JSON.stringify(escapeScriptString(process.env.VAPID_PUBLIC_KEY || ""))},
+      contactEmail: ${JSON.stringify(escapeScriptString(String(process.env.RGPD_CONTACT_EMAIL || "").trim()))}
     };
   </script>`;
 

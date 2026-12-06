@@ -346,7 +346,6 @@ function createAgenda({
       }
     },
     userContextService: { getIdentity: async () => identity },
-    isCoach: (user) => user.role === "COACH",
     now: () => new Date("2026-11-22T23:30:00.000Z")
   });
   return { service, calls };
@@ -421,15 +420,16 @@ test("agenda: rejects an unknown user", async () => {
   assert.deepEqual(calls, []);
 });
 
-test("agenda: rejects a profile that is not a coach", async () => {
-  const { service, calls } = createAgenda({
+test("AGD-001 : a judoka or parent account reads the agenda", async () => {
+  const { service } = createAgenda({
+    rows: [agendaRow],
     identity: { user: { id_judoka: "j1", role: "NORMAL" } }
   });
-  await assert.rejects(
-    () => service.methods.getFfjudoEvents("judoka@example.com"),
-    /Accès refusé\./
+  const agenda = await service.methods.getFfjudoEvents("judoka@example.com");
+  assert.deepEqual(
+    agenda.events.map((event) => event.eventKey),
+    ["fed:1454"]
   );
-  assert.deepEqual(calls, []);
 });
 
 test("review #1: an unrecognised page (HTTP 200) keeps that source's events", async () => {
